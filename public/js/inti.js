@@ -5,7 +5,7 @@
    Pola: gas-scale-turbo2. Halaman TIDAK pernah memanggil fetch langsung.
    ===================================================================== */
 var CFG = window.CONFIG || {};
-var VERSI = '1.10.0';
+var VERSI = '1.11.0';
 var DEMO = CFG.USE_MOCK === true || /[?&]demo=1/.test(location.search) || !/^https?:\/\/\S+$/.test(CFG.GAS_API_URL || '') || /TEMPEL/.test(CFG.GAS_API_URL || '');
 
 /* ---------- utilitas */
@@ -402,6 +402,14 @@ function tampilGalat(el, fields) {
   Object.keys(fields || {}).forEach(function (k) { var b = $('[data-bidang="' + k + '"]', el); if (!b) return; b.classList.add('salah'); var g = $('.galat', b); if (g) { g.textContent = fields[k]; g.hidden = false; } });
 }
 function simpanForm(el, fn) { return fn().catch(function (er) { if (er.fields) tampilGalat(el, er.fields); throw er; }); }
+/* Pratinjau raport di layar sempit (HP/tablet): lembar tetap selebar A4 lalu diperkecil agar utuh, tidak terpotong dan tata letaknya sama dengan hasil cetak. */
+function pasKertas(root) {
+  (root || document).querySelectorAll('.lembar-wadah > .kertas.rp').forEach(function (k) {
+    var w = k.parentElement, cs = getComputedStyle(w), lebar = w.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), z = Math.min(1, lebar / 796); if (lebar < 100) return;
+    if (z < 0.995) { k.classList.add('pas'); k.style.setProperty('--zk', z.toFixed(4)); } else { k.classList.remove('pas'); k.style.removeProperty('--zk'); }
+  });
+}
+window.addEventListener('resize', debounce(function () { pasKertas(); }, 150));
 function judulHal(judul, sub, kanan, opsi) {
   opsi = opsi || {};
   return '<div class="judul-hal"><div class="kiri">' + (opsi.eyebrow ? '<div class="eyebrow">' + esc(opsi.eyebrow) + '</div>' : '') + '<h1>' + judul + '</h1>' + (sub ? '<p>' + sub + '</p>' : '') + '</div>' + (kanan ? '<div class="baris">' + kanan + '</div>' : '') + '</div>';
@@ -566,7 +574,7 @@ var Shell = {
 var Pengingat = {
   daftar: function () {
     var out = [], g = Data.ada('dash.guru', {}), w = Data.ada('dash.wali', {}), a = Data.ada('dash.admin', {});
-    if (g) { if (g.kartu.belum) out.push({ ik: 'edit_note', w: 'w-oranye', judul: g.kartu.belum + ' nilai belum lengkap', sub: 'Lengkapi tugas, UH, UTS, dan UAS', ke: '#/nilai' }); if (g.kartu.cpBelum) out.push({ ik: 'fact_check', w: 'w-ungu', judul: 'Lengkapi ' + g.kartu.cpBelum + ' capaian', sub: g.cpBelum.slice(0, 2).join(', '), ke: '#/capaian' }); }
+    if (g) { if (g.kartu.belum) out.push({ ik: 'edit_note', w: 'w-oranye', judul: g.kartu.belum + ' nilai belum lengkap', sub: 'Lengkapi tugas, UH, STS, dan SAS', ke: '#/nilai' }); if (g.kartu.cpBelum) out.push({ ik: 'fact_check', w: 'w-ungu', judul: 'Lengkapi ' + g.kartu.cpBelum + ' capaian', sub: g.cpBelum.slice(0, 2).join(', '), ke: '#/capaian' }); }
     if (w && w.kelas) { if (w.kartu.absen < w.kartu.siswa) out.push({ ik: 'event_available', w: 'w-oranye', judul: (w.kartu.siswa - w.kartu.absen) + ' absensi belum diisi', sub: 'Kelas ' + w.kelas, ke: '#/absensi' }); }
     if (a) { if (a.kartu.cpBelum) out.push({ ik: 'warning', w: 'w-oranye', judul: a.kartu.cpBelum + ' capaian belum lengkap', sub: 'Mapel × tingkat tanpa deskripsi', ke: '#/capaian' }); if (a.statusPerlu) out.push({ ik: 'edit_note', w: 'w-merah', judul: a.statusPerlu + ' mapel belum tuntas dinilai', sub: 'Lihat status input di dashboard', ke: '#/dashboard' }); }
     var bt = App.boot && App.boot.set.BATAS_INPUT; if (bt) { var sisa = Math.ceil((new Date(bt + 'T23:59:59') - new Date()) / 864e5); if (sisa >= 0 && sisa <= 7) out.unshift({ ik: 'schedule', w: 'w-merah', judul: 'Batas input nilai ' + (sisa === 0 ? 'hari ini' : sisa + ' hari lagi'), sub: fmt.tgl(bt, true), ke: '#/nilai' }); }

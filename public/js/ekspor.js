@@ -430,14 +430,17 @@ var Ekspor = (function () {
   var BIRU_STS = '4F81BD';
   function kertasXlsx(n) { return n === 'LEGAL' ? 5 : n === 'F4' ? 14 : 9; }
   function nilaiSts(v) { return v === null || v === undefined || v === '' ? '-' : String(v); }
+  function padSts(a, n) { a = (a || []).slice(0, n); while (a.length < n) a.push(null); return a; }
+  /* jumlah kolom UH/Tugas di raport STS = terbanyak di antara mapel kelas itu (bawaan 2 + 2) */
+  function kolomSts(d) { var k = d.kolom || { uh: 2, tugas: 2 }; return { ku: Math.max(1, k.uh || 0), kt: Math.max(1, k.tugas || 0) }; }
   function stsTeks(d, s) {
-    var k = d.kop, kh = d.keahlian || {}, t = d.tingkat, kelasX = t === 'X';
+    var k = d.kop, kh = d.keahlian || {}, t = d.tingkat, kelasX = t === 'X', K = kolomSts(d);
     var kons = String(kh.konsentrasi || '').replace(/\s*\([^)]*\)\s*$/, '').trim() || kh.nama || d.jurusan || '';
     var sub = String(k.subjudul || 'PENILAIAN SUMATIF TENGAH SEMESTER');
     var huruf = 'A', kel = [['Umum', 'KELOMPOK MATA PELAJARAN UMUM'], ['Kejuruan', 'KELOMPOK MATA PELAJARAN KEJURUAN']].map(function (g) {
       var mp = d.mapel.filter(function (m) { return m.kelompok === g[0]; }); if (!mp.length) return null;
       var h = huruf; huruf = String.fromCharCode(huruf.charCodeAt(0) + 1);
-      return { huruf: h, judul: g[1], mapel: mp.map(function (m, i) { var v = s.nilai[m.kode] || { uh: [], tugas: [] }; return { no: i + 1, nama: m.nama, kkm: m.kkm, v: [v.uh[0], v.uh[1], v.tugas[0], v.tugas[1], v.sts].map(nilaiSts) }; }) };
+      return { huruf: h, judul: g[1], mapel: mp.map(function (m, i) { var v = s.nilai[m.kode] || { uh: [], tugas: [] }; return { no: i + 1, nama: m.nama, kkm: m.kkm, v: padSts(v.uh, K.ku).concat(padSts(v.tugas, K.kt), [v.sts]).map(nilaiSts) }; }) };
     }).filter(Boolean);
     var ab = function (n) { return n ? String(n) : '-'; };
     return {
@@ -446,31 +449,37 @@ var Ekspor = (function () {
       id: [['Nama', kapital(s.nama)], ['Kelas/Bidang Keahlian', t + (kh.bidang ? ' / ' + kh.bidang : '')], ['Nomor Induk Siswa', s.nis || '-'], ['Fase', d.fase], [kelasX ? 'Kompetensi Keahlian' : 'Konsentrasi Keahlian', kons || '-']],
       kel: kel, hurufEkskul: huruf, ekskul: s.ekskul && s.ekskul.length ? s.ekskul.map(function (e) { return e.nama; }) : ['-'],
       absen: [['Sakit', ab(s.absen.sakit)], ['Ijin', ab(s.absen.izin)], ['Tanpa Keterangan', ab(s.absen.alpa)]],
-      kota: k.kota || '', tgl: tanggal(k), wali: d.wali.nama || '', kepsek: k.kepsek || '', sekolahTtd: sekolahTtd(k)
+      kota: k.kota || '', tgl: tanggal(k), wali: d.wali.nama || '', kepsek: k.kepsek || '', sekolahTtd: sekolahTtd(k),
+      ku: K.ku, kt: K.kt, nv: K.ku + K.kt + 1, lblU: K.ku > 1 ? 'Nilai Ulangan' : 'Ulangan', lblT: K.kt > 1 ? 'Nilai Tugas' : 'Tugas'
     };
   }
   function stsHTML(d, s) {
-    var o = stsTeks(d, s), e = esc;
-    var kep = '<thead><tr><th rowspan="2">NO</th><th rowspan="2" colspan="2">KELOMPOK DAN MATA PELAJARAN</th><th rowspan="2">KKTP</th><th colspan="5">REKAPITULASI NILAI</th></tr><tr><th colspan="2">Nilai Ulangan</th><th colspan="2">Nilai Tugas</th><th>STS</th></tr>' +
-      '<tr class="no"><th>1</th><th colspan="2">2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr></thead>';
+    var o = stsTeks(d, s), e = esc, nv = o.nv, no = [];
+    for (var i = 4; i <= 3 + nv; i++) no.push('<th>' + i + '</th>');
+    var kep = '<thead><tr><th rowspan="2">NO</th><th rowspan="2" colspan="2">KELOMPOK DAN MATA PELAJARAN</th><th rowspan="2">KKTP</th><th colspan="' + nv + '">REKAPITULASI NILAI</th></tr><tr><th colspan="' + o.ku + '">' + o.lblU + '</th><th colspan="' + o.kt + '">' + o.lblT + '</th><th>STS</th></tr>' +
+      '<tr class="no"><th>1</th><th colspan="2">2</th><th>3</th>' + no.join('') + '</tr></thead>';
     var isi = o.kel.map(function (g) {
-      return '<tr class="g"><td>' + g.huruf + '</td><td colspan="8" class="l">' + e(g.judul) + '</td></tr>' + g.mapel.map(function (m) { return '<tr><td></td><td colspan="2" class="l">' + m.no + '. ' + e(m.nama) + '</td><td class="b">' + e(m.kkm) + '</td>' + m.v.map(function (v) { return '<td>' + e(v) + '</td>'; }).join('') + '</tr>'; }).join('');
+      return '<tr class="g"><td>' + g.huruf + '</td><td colspan="' + (3 + nv) + '" class="l">' + e(g.judul) + '</td></tr>' + g.mapel.map(function (m) { return '<tr><td></td><td colspan="2" class="l">' + m.no + '. ' + e(m.nama) + '</td><td class="b">' + e(m.kkm) + '</td>' + m.v.map(function (v) { return '<td>' + e(v) + '</td>'; }).join('') + '</tr>'; }).join('');
     }).join('');
     var n = o.ekskul.length + 1;
-    isi += '<tr><td rowspan="' + n + '" class="b">' + o.hurufEkskul + '</td><td rowspan="' + n + '" class="b">Ekstrakurikuler</td><td colspan="7" class="l b">KEGIATAN</td></tr>' + o.ekskul.map(function (x) { return '<tr><td colspan="2" class="l">' + e(x) + '</td><td colspan="5">-</td></tr>'; }).join('');
-    isi += o.absen.map(function (a, i) { return '<tr>' + (i ? '' : '<td rowspan="3" colspan="2" class="b">Ketidakhadiran</td>') + '<td colspan="2" class="l">' + a[0] + '</td><td colspan="2"></td><td>' + e(a[1]) + '</td><td colspan="2"></td></tr>'; }).join('');
+    isi += '<tr><td rowspan="' + n + '" class="b">' + o.hurufEkskul + '</td><td rowspan="' + n + '" class="b">Ekstrakurikuler</td><td colspan="' + (2 + nv) + '" class="l b">KEGIATAN</td></tr>' + o.ekskul.map(function (x) { return '<tr><td colspan="2" class="l">' + e(x) + '</td><td colspan="' + nv + '">-</td></tr>'; }).join('');
+    isi += o.absen.map(function (a, i) { return '<tr>' + (i ? '' : '<td rowspan="3" colspan="2" class="b">Ketidakhadiran</td>') + '<td colspan="2" class="l">' + a[0] + '</td><td colspan="' + o.ku + '"></td><td>' + e(a[1]) + '</td><td colspan="' + o.kt + '"></td></tr>'; }).join('');
+    var lv = Math.min(6.5, 40 / nv).toFixed(2), cols = '<col style="width:5.1%"><col style="width:23.4%"><col><col style="width:6.6%">';
+    for (var j = 0; j < nv; j++) cols += '<col style="width:' + lv + '%">';
     return '<div class="kertas sts"><div class="st">' +
       '<div class="st-kop"><div class="s">' + e(o.sekolah) + '</div><div class="p">' + e(o.program) + '</div><div class="a">' + e(o.alamat) + '</div></div>' +
       '<div class="st-jdl">' + o.judul.map(function (t) { return '<b>' + e(t) + '</b>'; }).join('') + '</div>' +
       '<table class="st-id"><tbody>' + o.id.map(function (r) { return '<tr><td>' + e(r[0]) + '</td><td>: <b>' + e(r[1]) + '</b></td></tr>'; }).join('') + '</tbody></table>' +
-      '<table class="st-t"><colgroup><col style="width:5.1%"><col style="width:23.4%"><col><col style="width:6.6%"><col style="width:6.5%"><col style="width:6.5%"><col style="width:6.5%"><col style="width:6.5%"><col style="width:6.5%"></colgroup>' + kep + '<tbody>' + isi + '</tbody></table>' +
+      '<table class="st-t"><colgroup>' + cols + '</colgroup>' + kep + '<tbody>' + isi + '</tbody></table>' +
       '<div class="st-ttd"><div class="st-kn"><div>' + e(o.kota) + ', ' + e(o.tgl) + '</div><div>Mengetahui,</div><b>Wali Kelas</b><b class="nm">' + e(o.wali || '..............................') + '</b></div>' +
       '<div class="st-kr"><b>Orang tua siswa</b><div class="nm">(..............................)</div></div>' +
       '<div class="st-ks"><b>Kepala Sekolah</b><div>' + e(o.sekolahTtd) + '</div><b class="nm">' + e(o.kepsek) + '</b></div></div></div></div>';
   }
   function stsPDF(d, daftar) {
     var uk = ukuranKertas(d.kop.kertas), W = uk[0], H = uk[1], L = 62, R = W - 62, LB = R - L, T = 36, B = H - 34, cx = W / 2;
-    var pdf = new PDF(W, H), y = 0, cw = [24, LB - 24 - 31 - 153, 31, 30.6, 30.6, 30.6, 30.6, 30.6], xs = [L];
+    var K0 = stsTeks(d, daftar[0] || { nilai: {}, absen: {}, ekskul: [] }), ku = K0.ku, kt = K0.kt, nv = K0.nv, vw = Math.min(30.6, (LB - 55 - 170) / nv);
+    var pdf = new PDF(W, H), y = 0, cw = [24, LB - 24 - 31 - vw * nv, 31], xs = [L];
+    for (var q0 = 0; q0 < nv; q0++) cw.push(vw);
     cw.forEach(function (w, i) { xs.push(xs[i] + w); });
     var xBag = xs[1] + 110;                                     /* batas kolom "Ekstrakurikuler" / "Ketidakhadiran" */
     var sel = function (x, yy, w, h, t, o) {
@@ -495,7 +504,7 @@ var Ekspor = (function () {
       var kepala = function () {
         var h1 = 13, h2 = 12, hn = 12, b = { isi: BIRU_STS, putih: true, sz: 8 };
         sel(xs[0], y, cw[0], h1 + h2, 'NO', b); sel(xs[1], y, cw[1], h1 + h2, 'KELOMPOK DAN MATA PELAJARAN', b); sel(xs[2], y, cw[2], h1 + h2, 'KKTP', b);
-        sel(xs[3], y, 153, h1, 'REKAPITULASI NILAI', b); sel(xs[3], y + h1, 61.2, h2, 'Nilai Ulangan', b); sel(xs[5], y + h1, 61.2, h2, 'Nilai Tugas', b); sel(xs[7], y + h1, 30.6, h2, 'STS', b);
+        sel(xs[3], y, vw * nv, h1, 'REKAPITULASI NILAI', b); sel(xs[3], y + h1, vw * ku, h2, K0.lblU, b); sel(xs[3 + ku], y + h1, vw * kt, h2, K0.lblT, b); sel(xs[3 + ku + kt], y + h1, vw, h2, 'STS', b);
         y += h1 + h2; cw.forEach(function (w, i) { sel(xs[i], y, w, hn, String(i + 1), { sz: 8 }); }); y += hn;
       };
       kepala(); var y0 = y - 37, rh = 14.4;
@@ -516,7 +525,7 @@ var Ekspor = (function () {
       o.ekskul.forEach(function (x, i) { var yy = y + re * (i + 1); sel(xBag, yy, xs[3] - xBag, re, x, { al: 'l', tipis: true, sz: 8 }); sel(xs[3], yy, R - xs[3], re, '-', { tipis: true, sz: 8 }); });
       y += re * ne;
       var ra = 12.5; sel(L, y, xBag - L, ra * 3, 'Ketidakhadiran', { sz: 8.5 });
-      o.absen.forEach(function (a, i) { var yy = y + ra * i; sel(xBag, yy, xs[3] - xBag, ra, a[0], { al: 'l', tipis: true, sz: 8 }); sel(xs[3], yy, 61.2, ra, ''); sel(xs[5], yy, 30.6, ra, a[1], { tipis: true, sz: 8 }); sel(xs[6], yy, R - xs[6], ra, ''); });
+      o.absen.forEach(function (a, i) { var yy = y + ra * i; sel(xBag, yy, xs[3] - xBag, ra, a[0], { al: 'l', tipis: true, sz: 8 }); sel(xs[3], yy, vw * ku, ra, ''); sel(xs[3 + ku], yy, vw, ra, a[1], { tipis: true, sz: 8 }); sel(xs[4 + ku], yy, R - xs[4 + ku], ra, ''); });
       y += ra * 3; pdf.kotak(L, y0, LB, y - y0, { lw: 1.2 });
       /* tanda tangan */
       pastikan(196); y += 26;
@@ -532,58 +541,72 @@ var Ekspor = (function () {
     });
     return pdf.selesai();
   }
-  /* Excel raport STS: 1 sheet per siswa. Kolom: A No · B:C Mapel · D KKTP · E:F Ulangan · G:H Tugas · I STS */
+  /* Excel raport STS: 1 sheet per siswa. Kolom: A No · B:C Mapel · D KKTP · E.. UH, Tugas, STS (jumlah UH/Tugas mengikuti kelas) */
   function stsXLSX(d, daftar) {
     var lembar = daftar.map(function (s) {
       var o = stsTeks(d, s), ws = new Lembar(s.nama), r = 0, putih = { garis: true, b: true, al: 'c', isi: BIRU_STS, warna: 'FFFFFF', sz: 9, wrap: true };
       var c = { garis: true, al: 'c', sz: 9 }, cb = { garis: true, al: 'c', b: true, sz: 9 }, l = { garis: true, sz: 9 }, lb = { garis: true, b: true, sz: 9 };
-      ws.lebar = [5, 17, 30, 7, 7, 7, 7, 7, 7]; ws.tanpaGrid = true; ws.cetak.kertas = kertasXlsx(d.kop.kertas);
-      ws.kotak(0, 0, 0, 8, o.sekolah, { b: true, al: 'c', sz: 20 }); ws.tinggi[0] = 27;
-      ws.kotak(1, 0, 1, 8, o.program, { b: true, al: 'c', sz: 11 }); ws.kotak(2, 0, 2, 8, o.alamat, { b: true, al: 'c', sz: 9, garis: 'bawahGanda' });
-      r = 4; o.judul.forEach(function (t) { ws.kotak(r, 0, r, 8, t, { b: true, al: 'c', sz: 12 }); r++; }); r++;
-      o.id.forEach(function (x) { ws.kotak(r, 0, r, 1, x[0], { sz: 10 }); ws.kotak(r, 2, r, 8, ': ' + x[1], { b: true, sz: 10 }); r++; }); r++;
-      ws.kotak(r, 0, r + 1, 0, 'NO', putih); ws.kotak(r, 1, r + 1, 2, 'KELOMPOK DAN MATA PELAJARAN', putih); ws.kotak(r, 3, r + 1, 3, 'KKTP', putih); ws.kotak(r, 4, r, 8, 'REKAPITULASI NILAI', putih);
-      ws.kotak(r + 1, 4, r + 1, 5, 'Nilai Ulangan', putih); ws.kotak(r + 1, 6, r + 1, 7, 'Nilai Tugas', putih); ws.set(r + 1, 8, 'STS', putih); r += 2;
-      ws.set(r, 0, 1, cb); ws.kotak(r, 1, r, 2, 2, cb); for (var i = 3; i <= 8; i++) ws.set(r, i, i, cb); r++;
+      var Z = 3 + o.nv, ku = o.ku, kt = o.kt, kk = function (r1, c1, r2, c2, v, st) { if (r1 === r2 && c1 === c2) ws.set(r1, c1, v, st); else ws.kotak(r1, c1, r2, c2, v, st); };
+      ws.lebar = [5, 17, Math.max(16, 30 - Math.max(0, o.nv - 5) * 4), 7]; for (var q = 0; q < o.nv; q++) ws.lebar.push(7);
+      ws.tanpaGrid = true; ws.cetak.kertas = kertasXlsx(d.kop.kertas);
+      ws.kotak(0, 0, 0, Z, o.sekolah, { b: true, al: 'c', sz: 20 }); ws.tinggi[0] = 27;
+      ws.kotak(1, 0, 1, Z, o.program, { b: true, al: 'c', sz: 11 }); ws.kotak(2, 0, 2, Z, o.alamat, { b: true, al: 'c', sz: 9, garis: 'bawahGanda' });
+      r = 4; o.judul.forEach(function (t) { ws.kotak(r, 0, r, Z, t, { b: true, al: 'c', sz: 12 }); r++; }); r++;
+      o.id.forEach(function (x) { ws.kotak(r, 0, r, 1, x[0], { sz: 10 }); ws.kotak(r, 2, r, Z, ': ' + x[1], { b: true, sz: 10 }); r++; }); r++;
+      ws.kotak(r, 0, r + 1, 0, 'NO', putih); ws.kotak(r, 1, r + 1, 2, 'KELOMPOK DAN MATA PELAJARAN', putih); ws.kotak(r, 3, r + 1, 3, 'KKTP', putih); ws.kotak(r, 4, r, Z, 'REKAPITULASI NILAI', putih);
+      kk(r + 1, 4, r + 1, 3 + ku, o.lblU, putih); kk(r + 1, 4 + ku, r + 1, 3 + ku + kt, o.lblT, putih); ws.set(r + 1, Z, 'STS', putih); r += 2;
+      ws.set(r, 0, 1, cb); ws.kotak(r, 1, r, 2, 2, cb); for (var i = 3; i <= Z; i++) ws.set(r, i, i, cb); r++;
       o.kel.forEach(function (g) {
-        ws.set(r, 0, g.huruf, cb); ws.kotak(r, 1, r, 8, g.judul, lb); r++;
+        ws.set(r, 0, g.huruf, cb); ws.kotak(r, 1, r, Z, g.judul, lb); r++;
         g.mapel.forEach(function (m) { ws.set(r, 0, '', c); ws.kotak(r, 1, r, 2, m.no + '. ' + m.nama, { garis: true, sz: 9, wrap: true }); ws.set(r, 3, m.kkm, cb); m.v.forEach(function (v, i) { ws.set(r, 4 + i, v === '-' ? '-' : Number(v), c); }); if (m.nama.length > 46) ws.tinggi[r] = 26; r++; });
       });
       var ne = o.ekskul.length + 1;
-      ws.kotak(r, 0, r + ne - 1, 0, o.hurufEkskul, cb); ws.kotak(r, 1, r + ne - 1, 1, 'Ekstrakurikuler', cb); ws.kotak(r, 2, r, 8, 'KEGIATAN', lb); r++;
-      o.ekskul.forEach(function (x) { ws.kotak(r, 2, r, 3, x, l); ws.kotak(r, 4, r, 8, '-', c); r++; });
+      ws.kotak(r, 0, r + ne - 1, 0, o.hurufEkskul, cb); ws.kotak(r, 1, r + ne - 1, 1, 'Ekstrakurikuler', cb); ws.kotak(r, 2, r, Z, 'KEGIATAN', lb); r++;
+      o.ekskul.forEach(function (x) { ws.kotak(r, 2, r, 3, x, l); ws.kotak(r, 4, r, Z, '-', c); r++; });
       ws.kotak(r, 0, r + 2, 1, 'Ketidakhadiran', cb);
-      o.absen.forEach(function (a) { ws.kotak(r, 2, r, 3, a[0], l); ws.kotak(r, 4, r, 5, '', c); ws.set(r, 6, a[1] === '-' ? '-' : Number(a[1]), c); ws.kotak(r, 7, r, 8, '', c); r++; });
+      o.absen.forEach(function (a) { ws.kotak(r, 2, r, 3, a[0], l); kk(r, 4, r, 3 + ku, '', c); ws.set(r, 4 + ku, a[1] === '-' ? '-' : Number(a[1]), c); kk(r, 5 + ku, r, Z, '', c); r++; });
       r++; var kn = { sz: 10 }, kb = { sz: 10, b: true };
-      ws.kotak(r, 4, r, 8, o.kota + ', ' + o.tgl, kn); r++; ws.kotak(r, 4, r, 8, 'Mengetahui,', kn); r++;
-      ws.kotak(r, 0, r, 2, 'Orang tua siswa', { sz: 10, b: true, al: 'c' }); ws.kotak(r, 4, r, 8, 'Wali Kelas', kb); r += 4;
-      ws.kotak(r, 0, r, 2, '(..............................)', { sz: 10, al: 'c' }); ws.kotak(r, 4, r, 8, o.wali || '..............................', kb); r += 2;
-      ws.kotak(r, 0, r, 8, 'Kepala Sekolah', { sz: 10, b: true, al: 'c' }); r++; ws.kotak(r, 0, r, 8, o.sekolahTtd, { sz: 10, al: 'c' }); r += 4;
-      ws.kotak(r, 0, r, 8, o.kepsek, { sz: 10, b: true, al: 'c' });
+      ws.kotak(r, 4, r, Z, o.kota + ', ' + o.tgl, kn); r++; ws.kotak(r, 4, r, Z, 'Mengetahui,', kn); r++;
+      ws.kotak(r, 0, r, 2, 'Orang tua siswa', { sz: 10, b: true, al: 'c' }); ws.kotak(r, 4, r, Z, 'Wali Kelas', kb); r += 4;
+      ws.kotak(r, 0, r, 2, '(..............................)', { sz: 10, al: 'c' }); ws.kotak(r, 4, r, Z, o.wali || '..............................', kb); r += 2;
+      ws.kotak(r, 0, r, Z, 'Kepala Sekolah', { sz: 10, b: true, al: 'c' }); r++; ws.kotak(r, 0, r, Z, o.sekolahTtd, { sz: 10, al: 'c' }); r += 4;
+      ws.kotak(r, 0, r, Z, o.kepsek, { sz: 10, b: true, al: 'c' });
       return ws;
     });
     return buatXLSX(lembar, 'Arial');
   }
-  /* Leger nilai STS: per mapel UH 1, UH 2, Tugas 1, Tugas 2, STS; lalu absensi S/I/A (mengikuti sheet LEGER KELAS sekolah) */
+  /* Leger nilai STS: per mapel UH 1..n, Tugas 1..n, STS (jumlah kolom mengikuti mapel); lalu absensi S/I/A (mengikuti sheet LEGER KELAS sekolah) */
   function stsLegerLembar(d, set) {
-    var ws = new Lembar('Leger STS ' + d.kelas), umum = d.mapel.filter(function (m) { return m.kelompok === 'Umum'; }), kej = d.mapel.filter(function (m) { return m.kelompok !== 'Umum'; }), mp = umum.concat(kej), nk = 3 + mp.length * 5 + 3;
+    var ws = new Lembar('Leger STS ' + d.kelas), umum = d.mapel.filter(function (m) { return m.kelompok === 'Umum'; }), kej = d.mapel.filter(function (m) { return m.kelompok !== 'Umum'; }), mp = umum.concat(kej);
+    var nU = function (m) { return m.nUh || 2; }, nT = function (m) { return m.nTugas || 2; }, lb = function (m) { return nU(m) + nT(m) + 1; }, x0 = [], x = 3;
+    mp.forEach(function (m) { x0.push(x); x += lb(m); });
+    var xa = x, nk = xa + 3, xUmum = umum.length ? x0[umum.length - 1] + lb(umum[umum.length - 1]) - 1 : 2;
     var kh = d.keahlian || {}, kons = String(kh.konsentrasi || '').replace(/\s*\([^)]*\)\s*$/, '').trim() || kh.nama || d.jurusan;
-    ws.cetak.orientasi = 'landscape'; ws.cetak.kertas = 5; ws.lebar = [5, 12, 28]; mp.forEach(function () { ws.lebar.push(4.6, 4.6, 4.6, 4.6, 5.2); }); ws.lebar.push(4.6, 4.6, 4.6);
+    ws.cetak.orientasi = 'landscape'; ws.cetak.kertas = 5; ws.lebar = [5, 12, 28]; mp.forEach(function (m) { for (var i = 0; i < nU(m) + nT(m); i++) ws.lebar.push(4.6); ws.lebar.push(5.2); }); ws.lebar.push(4.6, 4.6, 4.6);
     ws.kotak(0, 0, 0, nk - 1, 'LEGER NILAI STS · ' + d.kelas, { b: true, sz: 13 });
     ws.kotak(1, 0, 1, nk - 1, (d.tingkat === 'X' ? 'PROGRAM KEAHLIAN : ' + kapital(kh.program || kons) : 'KONSENTRASI KEAHLIAN : ' + kapital(kons)) + ' ( STS SEMESTER ' + kapital(d.periode.semester) + ' ' + d.periode.tahun + ' )', { b: true, sz: 10 });
     ws.kotak(2, 0, 2, nk - 1, set.NAMA_SEKOLAH + ' · Wali Kelas: ' + (d.wali.nama || '-') + ' · KKTP sekolah ' + d.stat.kkm, { sz: 9, warna: '475569' });
     var r = 4, kp = { garis: true, b: true, al: 'c', isi: 'EAF1FF', wrap: true, sz: 9 }, kj = { garis: true, b: true, al: 'c', isi: 'D1FAE5', wrap: true, sz: 9 }, ka = { garis: true, b: true, al: 'c', isi: 'FEF3C7', wrap: true, sz: 9 };
     ws.kotak(r, 0, r + 2, 0, 'NO', kp); ws.kotak(r, 1, r + 2, 1, 'NIS', kp); ws.kotak(r, 2, r + 2, 2, 'NAMA SISWA', kp);
-    if (umum.length) ws.kotak(r, 3, r, 2 + umum.length * 5, 'MATA PELAJARAN UMUM', kp);
-    if (kej.length) ws.kotak(r, 3 + umum.length * 5, r, 2 + mp.length * 5, 'KELOMPOK MATA PELAJARAN KEJURUAN', kj);
-    var xa = 3 + mp.length * 5; ws.kotak(r, xa, r, xa + 2, 'ABSENSI', ka); ws.kotak(r + 1, xa, r + 1, xa + 2, 'KEHADIRAN', ka);
-    mp.forEach(function (m, i) { var g = i < umum.length ? kp : kj, x0 = 3 + i * 5; ws.kotak(r + 1, x0, r + 1, x0 + 4, kapital(m.singkat || m.nama), g); ['UH 1', 'UH 2', 'Tgs 1', 'Tgs 2', 'STS'].forEach(function (t, j) { ws.set(r + 2, x0 + j, t, g); }); });
+    if (umum.length) ws.kotak(r, 3, r, xUmum, 'MATA PELAJARAN UMUM', kp);
+    if (kej.length) ws.kotak(r, xUmum + 1, r, xa - 1, 'KELOMPOK MATA PELAJARAN KEJURUAN', kj);
+    ws.kotak(r, xa, r, xa + 2, 'ABSENSI', ka); ws.kotak(r + 1, xa, r + 1, xa + 2, 'KEHADIRAN', ka);
+    mp.forEach(function (m, i) {
+      var g = i < umum.length ? kp : kj, a = x0[i], lab = [], j;
+      ws.kotak(r + 1, a, r + 1, a + lb(m) - 1, kapital(m.singkat || m.nama), g);
+      for (j = 0; j < nU(m); j++) lab.push('UH ' + (j + 1)); for (j = 0; j < nT(m); j++) lab.push('Tgs ' + (j + 1)); lab.push('STS');
+      lab.forEach(function (t, k) { ws.set(r + 2, a + k, t, g); });
+    });
     ['S', 'I', 'A'].forEach(function (t, j) { ws.set(r + 2, xa + j, t, ka); });
     ws.tinggi[r + 1] = 34; r += 3; ws.beku = [r, 3];
     var c = { garis: true, al: 'c', sz: 9 }, kkmG = { garis: true, al: 'c', warna: 'C2410C', b: true, sz: 9 }, st = { garis: true, al: 'c', b: true, sz: 9, isi: 'F8FAFC' };
     d.siswa.forEach(function (b) {
       ws.set(r, 0, b.no, c); ws.set(r, 1, String(b.nis), { garis: true, sz: 9 }); ws.set(r, 2, b.nama, { garis: true, sz: 9 });
-      mp.forEach(function (m, i) { var v = b.nilai[m.kode] || { uh: [], tugas: [] }, x0 = 3 + i * 5; [v.uh[0], v.uh[1], v.tugas[0], v.tugas[1], v.sts].forEach(function (n, j) { ws.set(r, x0 + j, n === null || n === undefined ? '' : n, j === 4 ? (n !== null && n !== undefined && n < m.kkm ? kkmG : st) : c); }); });
+      mp.forEach(function (m, i) {
+        var v = b.nilai[m.kode] || { uh: [], tugas: [] }, a = x0[i], isi = padSts(v.uh, nU(m)).concat(padSts(v.tugas, nT(m)));
+        isi.forEach(function (n, k) { ws.set(r, a + k, n === null || n === undefined ? '' : n, c); });
+        var s2 = v.sts; ws.set(r, a + isi.length, s2 === null || s2 === undefined ? '' : s2, s2 !== null && s2 !== undefined && s2 < m.kkm ? kkmG : st);
+      });
       ws.set(r, xa, b.absen.sakit || 0, c); ws.set(r, xa + 1, b.absen.izin || 0, c); ws.set(r, xa + 2, b.absen.alpa || 0, c); r++;
     });
     r++; ws.kotak(r, 0, r, nk - 1, 'Keterangan: UH = Ulangan Harian, Tgs = Tugas, STS = Sumatif Tengah Semester (UTS). Nilai STS merah = di bawah KKTP.', { sz: 9, b: true }); r++;
