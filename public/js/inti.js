@@ -5,7 +5,7 @@
    Pola: gas-scale-turbo2. Halaman TIDAK pernah memanggil fetch langsung.
    ===================================================================== */
 var CFG = window.CONFIG || {};
-var VERSI = '1.9.2';
+var VERSI = '1.10.0';
 var DEMO = CFG.USE_MOCK === true || /[?&]demo=1/.test(location.search) || !/^https?:\/\/\S+$/.test(CFG.GAS_API_URL || '') || /TEMPEL/.test(CFG.GAS_API_URL || '');
 
 /* ---------- utilitas */
@@ -473,7 +473,7 @@ var KartuHp = {
 };
 
 var Shell = {
-  GRUP: { dashboard: 'Utama', nilai: 'Penilaian', capaian: 'Penilaian', absensi: 'Wali Kelas', leger: 'Wali Kelas', peringkat: 'Wali Kelas', raport: 'Wali Kelas', sampul: 'Wali Kelas', siswa: 'Administrasi', kurikulum: 'Administrasi', pengaturan: 'Administrasi' },
+  GRUP: { dashboard: 'Utama', 'sts-nilai': 'STS / UTS', 'sts-absensi': 'STS / UTS', 'sts-leger': 'STS / UTS', 'sts-raport': 'STS / UTS', nilai: 'SAS / UAS', capaian: 'SAS / UAS', absensi: 'SAS / UAS', leger: 'SAS / UAS', peringkat: 'SAS / UAS', raport: 'SAS / UAS', sampul: 'SAS / UAS', siswa: 'Administrasi', kurikulum: 'Administrasi', pengaturan: 'Administrasi' },
   pasang: function () {
     var b = App.boot, s = b.set, me = b.me;
     isiBody('<div id="muat"></div><div class="app">' +
@@ -498,11 +498,12 @@ var Shell = {
   gambarMenu: function () {
     var b = App.boot, grup = Shell.GRUP;
     var h = '', g0 = '';
-    b.menu.forEach(function (m) { var g = grup[m.id]; if (g !== g0 && g !== 'Utama') h += '<div class="judul-grup">' + g + '</div>'; g0 = g; h += '<a href="#/' + m.id + '" data-menu="' + m.id + '" title="' + esc(m.label) + '">' + ikon(m.ikon) + '<span>' + esc(m.label) + '</span></a>'; });
+    b.menu.forEach(function (m) { var g = grup[m.id]; if (g !== g0 && g !== 'Utama') h += '<div class="judul-grup">' + g + '</div>'; g0 = g; h += '<a href="#/' + m.id + '" data-menu="' + m.id + '" title="' + esc(m.judul || m.label) + '">' + ikon(m.ikon) + '<span>' + esc(m.label) + '</span></a>'; });
     $('#navUtama').innerHTML = h;
-    var utama = ['dashboard'].concat(b.menu.map(function (m) { return m.id; }).filter(function (id) { return id !== 'dashboard'; }).slice(0, 3));
-    var label = { dashboard: 'Dashboard', nilai: 'Nilai', capaian: 'Capaian', absensi: 'Absensi', leger: 'Leger', peringkat: 'Peringkat', raport: 'Raport', sampul: 'Sampul', siswa: 'Siswa', kurikulum: 'Kurikulum', pengaturan: 'Atur' };
-    $('#navBawah').innerHTML = utama.map(function (id) { var m = b.menu.filter(function (x) { return x.id === id; })[0]; return '<a href="#/' + id + '" data-menu="' + id + '">' + ikon(m.ikon) + '<span>' + label[id] + '</span></a>'; }).join('') + '<button id="btnLainnya">' + ikon('more_horiz') + '<span>Lainnya</span></button>';
+    var ada = b.menu.map(function (m) { return m.id; }), prioritas = ['sts-nilai', 'nilai', 'sts-raport', 'raport', 'capaian', 'sts-absensi', 'absensi', 'siswa', 'kurikulum', 'pengaturan'];
+    var utama = ['dashboard'].concat(prioritas.filter(function (id) { return ada.indexOf(id) >= 0; }).slice(0, 3));
+    var label = { dashboard: 'Dashboard', 'sts-nilai': 'Nilai STS', 'sts-absensi': 'Hadir STS', 'sts-leger': 'Leger STS', 'sts-raport': 'Raport STS', nilai: 'Nilai SAS', capaian: 'Capaian', absensi: 'Hadir SAS', leger: 'Leger', peringkat: 'Peringkat', raport: 'Raport SAS', sampul: 'Cover', siswa: 'Siswa', kurikulum: 'Kurikulum', pengaturan: 'Atur' };
+    $('#navBawah').innerHTML = utama.map(function (id) { var m = b.menu.filter(function (x) { return x.id === id; })[0]; return '<a href="#/' + id + '" data-menu="' + id + '" title="' + esc(m.judul || m.label) + '">' + ikon(m.ikon) + '<span>' + (label[id] || m.label) + '</span></a>'; }).join('') + '<button id="btnLainnya">' + ikon('more_horiz') + '<span>Lainnya</span></button>';
     $('#btnLainnya').onclick = function () { Shell.laci(); };
     if (this._aktif) this.aktifkan(this._aktif);
   },
@@ -584,7 +585,7 @@ var Cari = {
     var cari = function () {
       var q = inp.value.trim().toLowerCase(); if (!q) { box.hidden = true; return; }
       var b = App.boot, h = '', n = 0, tambah = function (grup, items) { if (!items.length) return; h += '<div class="grup">' + grup + '</div>' + items.join(''); n += items.length; };
-      tambah('Menu', b.menu.filter(function (m) { return m.label.toLowerCase().indexOf(q) >= 0; }).slice(0, 4).map(function (m) { return '<a href="#/' + m.id + '">' + ikon(m.ikon) + esc(m.label) + '</a>'; }));
+      tambah('Menu', b.menu.filter(function (m) { return ((m.judul || m.label) + ' ' + m.label + ' ' + (Shell.GRUP[m.id] || '')).toLowerCase().indexOf(q) >= 0; }).slice(0, 5).map(function (m) { return '<a href="#/' + m.id + '">' + ikon(m.ikon) + esc(m.judul || m.label) + '</a>'; }));
       tambah('Kelas', b.kelas.filter(function (k) { return k.nama.toLowerCase().indexOf(q) >= 0; }).slice(0, 5).map(function (k) { var ke = Sesi.punya('admin') || b.wali.indexOf(k.nama) >= 0 ? Router.url('leger', { kelas: k.nama }) : Router.url('nilai', { kelas: k.nama }); return '<a href="' + ke + '">' + ikon('school') + esc(k.nama) + '<small>Wali: ' + esc(k.waliNama || '–') + '</small></a>'; }));
       tambah('Mata pelajaran', b.mapel.filter(function (m) { return (m.nama + ' ' + m.kode).toLowerCase().indexOf(q) >= 0; }).slice(0, 5).map(function (m) { return '<a href="' + Router.url(Sesi.punya('guru') || Sesi.punya('admin') ? 'capaian' : 'leger', { mapel: m.kode }) + '">' + ikon('menu_book') + esc(m.nama) + '<small>' + esc(m.kode) + '</small></a>'; }));
       if (Cari.data) tambah('Siswa', Cari.data.siswa.filter(function (s) { return s.n.toLowerCase().indexOf(q) >= 0 || String(s.s).indexOf(q) >= 0; }).slice(0, 8).map(function (s) {

@@ -33,16 +33,16 @@ function tanpaKelas(ctx, judul) {
 
 /* ---------- ABSENSI & CATATAN */
 Router.daftar('absensi', {
-  judul: 'Absensi & Catatan', kerangka: 'tabel',
+  judul: 'Kehadiran & Catatan SAS', kerangka: 'tabel',
   param: function (q) { return paramKelasWali('absensi', q); },
   muat: function (q) { var x = this.param(q); return x.kelas ? [['absensi.daftar', x.payload]] : []; },
   render: function (ctx) {
     var x = this.param(ctx.q), st = ctx.st; st.periode = Pilih.periodeNilai(x.per); st.kelas = x.kelas;
-    if (!x.kelas) return tanpaKelas(ctx, 'Absensi Siswa');
+    if (!x.kelas) return tanpaKelas(ctx, 'Kehadiran & Catatan SAS');
     var tab = ctx.q.tab || st.tab || 'hadir'; st.tab = tab;
     return Q('absensi.daftar', x.payload).then(function (d) {
       if (ctx.basi()) return;
-      var kepala = judulHal('Absensi Siswa <span class="lencana">' + esc(d.kelas) + '</span>', 'Rekapitulasi ketidakhadiran, ekstrakurikuler, prestasi, dan catatan wali kelas untuk E-Raport Semester ' + esc(d.periode.semester + ' ' + d.periode.tahun),
+      var kepala = judulHal('Kehadiran & Catatan SAS <span class="lencana">' + esc(d.kelas) + '</span>', 'Rekapitulasi ketidakhadiran, ekstrakurikuler, prestasi, dan catatan wali kelas untuk raport SAS semester ' + esc(d.periode.semester + ' ' + d.periode.tahun),
         '<button class="btn" data-aksi="ekspor">' + ikon('download', 'k') + ' Ekspor Rekap</button>') + filterKelas(st, x) +
         (!d.bisaUbah ? '<div class="catatan oranye" style="margin-bottom:16px">' + ikon('info') + '<span>' + (d.periode.aktif === false ? 'Periode ini bukan periode aktif.' : 'Hanya wali kelas ' + esc(d.kelas) + ' yang dapat mengubah data ini.') + ' Tampilan hanya-baca.</span></div>' : '') +
         '<div class="tab-garis" role="tablist"><button data-aksi="tab" data-t="hadir" class="' + (tab === 'hadir' ? 'aktif' : '') + '">' + ikon('event_available', 'k') + ' Ketidakhadiran</button><button data-aksi="tab" data-t="catatan" class="' + (tab === 'catatan' ? 'aktif' : '') + '">' + ikon('sports_soccer', 'k') + ' Ekskul, Prestasi & Catatan</button></div>';
@@ -57,7 +57,7 @@ var Absensi = {
   hadir: function (ctx, d, kepala, x) {
     var st = ctx.st, draf = {}, asli = {}, ubah = {}, cari = '';
     d.baris.forEach(function (b) { draf[b.nisn] = { sakit: b.sakit || 0, izin: b.izin || 0, alpa: b.alpa || 0 }; asli[b.nisn] = JSON.stringify(draf[b.nisn]); if (!b.terisi && d.bisaUbah) ubah[b.nisn] = 1; });
-    var hari = Number(App.boot.set.HARI_EFEKTIF) || 110, terakhir = d.baris.map(function (b) { return b.diubah; }).filter(Boolean).sort().pop();
+    var aksi = x.aksi || { daftar: 'absensi.daftar', simpan: 'absensi.simpan' }, hari = Number(x.hari || App.boot.set.HARI_EFEKTIF) || 110, terakhir = d.baris.map(function (b) { return b.diubah; }).filter(Boolean).sort().pop();
     var ringkas = function () {
       var t = { sakit: 0, izin: 0, alpa: 0 }, perhatian = 0; d.baris.forEach(function (b) { var o = draf[b.nisn]; t.sakit += +o.sakit; t.izin += +o.izin; t.alpa += +o.alpa; if (+o.alpa >= 3 || (+o.sakit + +o.izin + +o.alpa) >= hari * 0.1) perhatian++; });
       var total = hari * d.baris.length || 1, absen = t.sakit + t.izin + t.alpa, hadir = Math.max(0, total - absen), p = Math.round(hadir / total * 1000) / 10;
@@ -86,7 +86,7 @@ var Absensi = {
     ctx.aksi('simpanAbs', function (e, btn) {
       var daftar = Object.keys(ubah); if (!daftar.length) { toast('Tidak ada perubahan.', 'info'); return; }
       btn.classList.add('memuat');
-      T('absensi.simpan', { kelas: d.kelas, baris: daftar.map(function (n) { return Object.assign({ nisn: n }, draf[n]); }) }, { sesudah: [['absensi.daftar', x.payload]] }).then(function (r) { Router.penjaga = null; toast(r.pesan); Router.muatUlang(); }, function (er) { btn.classList.remove('memuat'); galatToast(er); });
+      T(aksi.simpan, { kelas: d.kelas, baris: daftar.map(function (n) { return Object.assign({ nisn: n }, draf[n]); }) }, { sesudah: [[aksi.daftar, x.payload]] }).then(function (r) { Router.penjaga = null; toast(r.pesan); Router.muatUlang(); }, function (er) { btn.classList.remove('memuat'); galatToast(er); });
     });
   },
   catatan: function (ctx, d, kepala, x) {
@@ -134,12 +134,12 @@ var Absensi = {
 
 /* ---------- LEGER */
 Router.daftar('leger', {
-  judul: 'Leger Nilai', kerangka: 'tabel',
+  judul: 'Leger Nilai SAS', kerangka: 'tabel',
   param: function (q) { return paramGabungan('leger', q); },
   muat: function (q) { var x = this.param(q); return x.kelas ? [[x.gabungan ? 'leger.tingkat' : 'leger.data', x.payload]] : []; },
   render: function (ctx) {
     var x = this.param(ctx.q), st = ctx.st; st.periode = Pilih.periodeNilai(x.per); st.kelas = x.kelas;
-    if (!x.kelas) return tanpaKelas(ctx, 'Leger Nilai');
+    if (!x.kelas) return tanpaKelas(ctx, 'Leger Nilai SAS');
     return Q(x.gabungan ? 'leger.tingkat' : 'leger.data', x.payload).then(function (d0) {
       if (ctx.basi()) return;
       var satu = function (d) {
@@ -155,7 +155,7 @@ Router.daftar('leger', {
         '<div class="kaki-tabel"><span>Menampilkan ' + d.baris.length + ' siswa · ' + s.lengkap + ' lengkap semua mapel</span><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--oranye-tua);margin-right:6px"></i>Nilai &lt; KKM (perlu remedial) · – belum diisi</span></div></div>';
       };
       var d = x.gabungan ? (d0.daftar[0] || { periode: d0.periode, stat: { kkm: '' } }) : d0, kkmT = d.stat ? d.stat.kkm : '';
-      ctx.el.innerHTML = judulHal('Leger Nilai', esc(App.boot.set.NAMA_SINGKAT || '') + ' • Rekapitulasi Nilai Akhir Semester ' + esc(d0.periode.semester + ' ' + d0.periode.tahun), '<span class="pil">KKM Sekolah: ' + kkmT + '</span>') +
+      ctx.el.innerHTML = judulHal('Leger Nilai SAS', esc(App.boot.set.NAMA_SINGKAT || '') + ' • Rekapitulasi Nilai Akhir Semester ' + esc(d0.periode.semester + ' ' + d0.periode.tahun), '<span class="pil">KKM Sekolah: ' + kkmT + '</span>') +
         filterKelas(st, x, '<button class="btn excel" data-aksi="excel">' + ikon('description', 'k') + ' Unduh Excel' + (x.gabungan ? ' (satu lembar per kelas)' : '') + '</button>') +
         (x.gabungan ? (d0.daftar.length ? d0.daftar.map(satu).join('<div style="height:28px"></div>') : '<div class="kartu">' + kosong('Belum ada kelas', 'Tidak ada kelas pada tingkat ini.', 'school') + '</div>') : satu(d0));
       pasangFilterKelas(ctx, 'leger');
@@ -166,7 +166,7 @@ Router.daftar('leger', {
 
 /* ---------- PERINGKAT */
 Router.daftar('peringkat', {
-  judul: 'Peringkat', kerangka: 'tabel',
+  judul: 'Peringkat SAS', kerangka: 'tabel',
   param: function (q) { return paramGabungan('peringkat', q); },
   muat: function (q) { var x = this.param(q); return x.kelas ? [[x.gabungan ? 'peringkat.tingkat' : 'leger.data', x.payload]] : []; },
   render: function (ctx) {
@@ -192,12 +192,12 @@ Router.daftar('peringkat', {
 /* ---------- CETAK RAPORT */
 var MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 Router.daftar('raport', {
-  judul: 'Cetak Raport', kerangka: 'md',
+  judul: 'Cetak Raport SAS', kerangka: 'md',
   param: function (q) { return paramKelasWali('raport', q); },
   muat: function (q) { var x = this.param(q); return x.kelas ? [['raport.kelas', x.payload]] : []; },
   render: function (ctx) {
     var x = this.param(ctx.q), st = ctx.st; st.periode = Pilih.periodeNilai(x.per); st.kelas = x.kelas;
-    if (!x.kelas) return tanpaKelas(ctx, 'Cetak Raport');
+    if (!x.kelas) return tanpaKelas(ctx, 'Cetak Raport SAS');
     return Q('raport.kelas', x.payload).then(function (d) {
       if (ctx.basi()) return;
       var s = d.siswa.filter(function (z) { return z.nisn === (ctx.q.nisn || st.nisn); })[0] || d.siswa[0], cari = '';
@@ -206,7 +206,7 @@ Router.daftar('raport', {
       var nSiap = d.siswa.filter(function (z) { return z.siap && z.status !== 'terbit'; }).length, nTerbit = d.siswa.filter(function (z) { return z.status === 'terbit'; }).length;
       var daftar = function () { var f = d.siswa.filter(function (z) { return !cari || z.nama.toLowerCase().indexOf(cari) >= 0 || String(z.nis).indexOf(cari) >= 0 || String(z.nisn).indexOf(cari) >= 0; }); return f.map(function (z) { return '<button data-aksi="pilih" data-n="' + esc(z.nisn) + '" class="' + (s && z.nisn === s.nisn ? 'aktif' : '') + '"><b>' + esc(z.nama) + '</b>' + lencanaStatus(status(z)) + '<small>' + esc(z.nis) + ' • ' + esc(z.kelas) + '</small></button>'; }).join('') || '<div class="redup" style="padding:16px">Tidak ada siswa.</div>'; };
       var admin = Sesi.punya('admin');
-      ctx.el.innerHTML = judulHal('Cetak Raport', 'Pratinjau, unduh, dan cetak raport semester ' + esc(d.periode.semester + ' ' + d.periode.tahun),
+      ctx.el.innerHTML = judulHal('Cetak Raport SAS', 'Pratinjau, unduh, dan cetak raport Sumatif Akhir Semester ' + esc(d.periode.semester + ' ' + d.periode.tahun),
         '<button class="btn" data-aksi="kelasXlsx">' + ikon('grid_on', 'k') + ' Excel 1 kelas</button><button class="btn" data-aksi="kelasPdf">' + ikon('picture_as_pdf', 'k') + ' PDF 1 kelas</button>') +
         filterKelas(st, x) +
         (s ? '<div class="raport-tata"><div class="kiri"><div class="kep"><div class="baris renggang"><h3 style="font-size:17px;font-weight:600">Daftar Siswa</h3><span class="lencana">' + esc(d.kelas) + '</span></div><div class="input-ikon">' + ikon('search') + '<input class="input" id="cariRap" placeholder="Cari nama atau NIS…"></div><small class="redup">' + (nSiap + nTerbit) + ' siap · ' + (d.siswa.length - nTerbit - nSiap) + ' belum lengkap</small></div><div class="daftar-pilih daftar-siswa" id="lsRap" style="max-height:none;flex:1">' + daftar() + '</div></div>' +
@@ -236,27 +236,30 @@ Router.daftar('raport', {
 
 
 /* ---------- CETAK SAMPUL (cover raport per siswa, F4 215 x 330 mm) */
-var CetakF4 = {                                   // sampul dicetak lewat bingkai tersembunyi: hanya lembar sampul, tepat 1 halaman F4
-  dok: function (html) {
+var CetakF4 = {                                   // dicetak lewat bingkai tersembunyi: hanya lembar kertas, tanpa halaman kosong
+  KERTAS: { A4: ['210mm', '297mm'], F4: ['215mm', '330mm'], LEGAL: ['215.9mm', '355.6mm'] },
+  dok: function (html, o) {
+    o = o || {}; var uk = this.KERTAS[o.kertas || 'F4'] || this.KERTAS.F4, w = uk[0], h = uk[1];
     var css = $('link[rel=stylesheet][href*="style.css"]'), href = css ? css.href : 'css/style.css';
-    return '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Sampul Raport</title><link rel="stylesheet" href="' + esc(href) + '">' +
-      '<style>@page { size: 215mm 330mm; margin: 0; } html, body { margin: 0; padding: 0; background: #fff; } .kertas.sampul { width: 215mm; max-width: none; height: 329.5mm; aspect-ratio: auto; margin: 0; border: 0; box-shadow: none; break-after: page; }</style></head><body>' + html + '</body></html>';
+    return '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>' + esc(o.judul || 'Sampul Raport') + '</title><link rel="stylesheet" href="' + esc(href) + '">' +
+      '<style>@page { size: ' + w + ' ' + h + '; margin: 0; } html, body { margin: 0; padding: 0; background: #fff; } .kertas.sampul { width: ' + w + '; max-width: none; height: calc(' + h + ' - 0.5mm); aspect-ratio: auto; margin: 0; border: 0; box-shadow: none; break-after: page; }' +
+      ' .kertas.sts { width: ' + w + '; max-width: none; margin: 0; border: 0; box-shadow: none; break-after: page; }</style></head><body>' + html + '</body></html>';
   },
-  cetak: function (html) {
+  cetak: function (html, o) {
     var f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
     document.body.appendChild(f);
     var buang = function () { setTimeout(function () { if (f.parentNode) f.remove(); }, 1000); };
     f.onload = function () { setTimeout(function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Gagal membuka dialog cetak. Gunakan Unduh PDF.', 'galat'); } buang(); }, 150); };
-    var d = f.contentDocument; d.open(); d.write(this.dok(html)); d.close();
+    var d = f.contentDocument; d.open(); d.write(this.dok(html, o)); d.close();
   }
 };
 Router.daftar('sampul', {
-  judul: 'Cetak Sampul', kerangka: 'md',
+  judul: 'Cetak Cover Raport', kerangka: 'md',
   param: function (q) { return paramKelasWali('sampul', q); },
   muat: function (q) { var x = this.param(q); return x.kelas ? [['sampul.kelas', x.payload]] : []; },
   render: function (ctx) {
     var x = this.param(ctx.q), st = ctx.st; st.periode = Pilih.periodeNilai(x.per); st.kelas = x.kelas;
-    if (!x.kelas) return tanpaKelas(ctx, 'Cetak Sampul');
+    if (!x.kelas) return tanpaKelas(ctx, 'Cetak Cover Raport');
     return Q('sampul.kelas', x.payload).then(function (d) {
       if (ctx.basi()) return;
       var s = d.siswa.filter(function (z) { return z.nisn === (ctx.q.nisn || st.nisn); })[0] || d.siswa[0], cari = '';
@@ -264,7 +267,7 @@ Router.daftar('sampul', {
       var daftar = function () { var f = d.siswa.filter(function (z) { return !cari || z.nama.toLowerCase().indexOf(cari) >= 0 || String(z.nis).indexOf(cari) >= 0; }); return f.map(function (z) { return '<button data-aksi="pilih" data-n="' + esc(z.nisn) + '" class="' + (s && z.nisn === s.nisn ? 'aktif' : '') + '"><b>' + esc(z.nama) + '</b><small>NIS ' + esc(z.nis || '-') + ' • ' + esc(z.kelas) + '</small></button>'; }).join('') || '<div class="redup" style="padding:16px">Tidak ada siswa.</div>'; };
       var kh = d.keahlian || {}, admin = Sesi.punya('admin');
       var kurang = [!d.sampul.logo ? 'Logo sampul belum diunggah (Pengaturan > Raport > Sampul Raport).' : '', !kh.bidang ? 'Bidang keahlian jurusan ' + (kh.kode || '') + ' belum diisi (Pengaturan > Raport > Sampul Raport).' : ''].filter(Boolean);
-      ctx.el.innerHTML = judulHal('Cetak Sampul', 'Sampul (cover) raport setiap siswa, ukuran F4 (215 × 330 mm)', '<button class="btn" data-aksi="kelasPdf">' + ikon('picture_as_pdf', 'k') + ' PDF 1 kelas</button>') +
+      ctx.el.innerHTML = judulHal('Cetak Cover Raport', 'Sampul (cover) raport setiap siswa, ukuran F4 (215 × 330 mm)', '<button class="btn" data-aksi="kelasPdf">' + ikon('picture_as_pdf', 'k') + ' PDF 1 kelas</button>') +
         filterKelas(st, x) +
         (s ? '<div class="raport-tata"><div class="kiri"><div class="kep"><div class="baris renggang"><h3 style="font-size:17px;font-weight:600">Daftar Siswa</h3><span class="lencana">' + esc(d.kelas) + '</span></div><div class="input-ikon">' + ikon('search') + '<input class="input" id="cariSp" placeholder="Cari nama atau NIS…"></div><small class="redup">' + d.siswa.length + ' siswa · ' + esc(kh.konsentrasi || kh.nama || '') + '</small></div><div class="daftar-pilih daftar-siswa" id="lsSp" style="max-height:none;flex:1">' + daftar() + '</div></div>' +
           '<div class="kanan"><div class="bilah"><h3>' + esc(s.nama) + '</h3><button class="btn pdf" data-aksi="pdf">' + ikon('picture_as_pdf', 'k') + ' Unduh PDF</button>' + (DALAM_BINGKAI ? '' : '<button class="btn" data-aksi="cetak">' + ikon('print', 'k') + ' Cetak</button>') + '</div>' +
@@ -277,6 +280,116 @@ Router.daftar('sampul', {
       ctx.aksi('pdf', function (e, b) { b.classList.add('memuat'); setTimeout(function () { unduhBerkas(nm(s), Ekspor.sampulPDF(d, [s]), 'application/pdf'); b.classList.remove('memuat'); toast('Sampul PDF diunduh.'); }, 20); });
       ctx.aksi('cetak', function () { CetakF4.cetak(Ekspor.sampulHTML(d, s)); });
       ctx.aksi('kelasPdf', function (e, b) { if (!d.siswa.length) { toast('Belum ada siswa di kelas ini.', 'galat'); return; } b.classList.add('memuat'); setTimeout(function () { unduhBerkas(namaBerkas('Sampul Raport Kelas ' + d.kelas) + '.pdf', Ekspor.sampulPDF(d, d.siswa), 'application/pdf'); b.classList.remove('memuat'); toast(d.siswa.length + ' sampul dalam 1 PDF diunduh.'); }, 20); });
+    });
+  }
+});
+
+
+/* =====================================================================
+   STS / UTS (Sumatif Tengah Semester): kehadiran, leger, cetak raport.
+   Kelas XII tidak memiliki STS di semester Genap.
+   ===================================================================== */
+function adaSts(nama, smt) { return !(tingkatDariNama(nama) === 'XII' && smt === 'Genap'); }
+function paramSts(id, q, gab) {
+  var x = gab ? paramGabungan(id, q) : paramKelasWali(id, q), smt = x.per.semester, semua = x.kelasL.length, adaXII = x.kelasL.some(function (n) { return tingkatDariNama(n) === 'XII'; });
+  x.kelasL = x.kelasL.filter(function (n) { return adaSts(n, smt); });
+  if (x.kelasOpsi) x.kelasOpsi = x.kelasOpsi.filter(function (o) { return o.v.charAt(0) === '*' ? !(o.v === '*XII' && smt === 'Genap') : x.kelasL.indexOf(o.v) >= 0; });
+  var ok = x.gabungan ? !(x.kelas === '*XII' && smt === 'Genap') : x.kelasL.indexOf(x.kelas) >= 0;
+  if (!ok) { x.gabungan = false; x.kelas = x.kelasL[0] || ''; x.payload = { kelas: x.kelas, tahun: x.per.tahun, semester: smt }; }
+  x.tanpaXII = semua > 0 && !x.kelasL.length; x.infoXII = smt === 'Genap' && adaXII && !x.tanpaXII;
+  return x;
+}
+function infoXII(x) { return x.infoXII ? '<div class="catatan" style="margin-bottom:16px">' + ikon('info') + '<span>Kelas XII tidak ditampilkan karena raport STS kelas XII hanya ada di semester Ganjil.</span></div>' : ''; }
+function tanpaKelasSts(ctx, id, judul, x) {
+  if (!x.tanpaXII) return tanpaKelas(ctx, judul);
+  ctx.st.periode = Pilih.periodeNilai(x.per);
+  ctx.el.innerHTML = judulHal(judul) + filterKelas(ctx.st, x) + '<div class="kartu">' + kosong('Tidak ada STS untuk kelas XII', 'Kelas XII hanya memiliki raport STS di semester Ganjil. Untuk semester Genap gunakan menu SAS / UAS.', 'info') + '</div>';
+  pasangFilterKelas(ctx, id);
+}
+
+/* ---------- KEHADIRAN STS */
+Router.daftar('sts-absensi', {
+  judul: 'Input Kehadiran STS', kerangka: 'tabel',
+  param: function (q) { var x = paramSts('sts-absensi', q); x.aksi = { daftar: 'sts.absensi.daftar', simpan: 'sts.absensi.simpan' }; x.hari = App.boot.set.HARI_EFEKTIF_STS; return x; },
+  muat: function (q) { var x = this.param(q); return x.kelas ? [['sts.absensi.daftar', x.payload]] : []; },
+  render: function (ctx) {
+    var x = this.param(ctx.q), st = ctx.st; st.periode = Pilih.periodeNilai(x.per); st.kelas = x.kelas;
+    if (!x.kelas) return tanpaKelasSts(ctx, 'sts-absensi', 'Input Kehadiran STS', x);
+    return Q('sts.absensi.daftar', x.payload).then(function (d) {
+      if (ctx.basi()) return;
+      var kepala = judulHal('Input Kehadiran STS <span class="lencana">' + esc(d.kelas) + '</span>', 'Ketidakhadiran siswa sampai Sumatif Tengah Semester ' + esc(d.periode.semester + ' ' + d.periode.tahun) + '. Terpisah dari kehadiran SAS.',
+        '<button class="btn" data-aksi="ekspor">' + ikon('download', 'k') + ' Ekspor Rekap</button>') + filterKelas(st, x) + infoXII(x) +
+        (!d.bisaUbah ? '<div class="catatan oranye" style="margin-bottom:16px">' + ikon('info') + '<span>' + (d.periode.aktif === false ? 'Periode ini bukan periode aktif.' : 'Hanya wali kelas ' + esc(d.kelas) + ' yang dapat mengubah data ini.') + ' Tampilan hanya-baca.</span></div>' : '');
+      ctx.aksi('ekspor', function () { unduhBerkas(namaBerkas('Rekap Kehadiran STS ' + d.kelas + ' ' + d.periode.tahun.replace('/', '-') + ' ' + d.periode.semester) + '.xlsx', Ekspor.absensiXLSX(d, App.boot.set), MIME_XLSX); toast('Rekap kehadiran STS diunduh.'); });
+      pasangFilterKelas(ctx, 'sts-absensi');
+      Absensi.hadir(ctx, d, kepala, x);
+    });
+  }
+});
+
+/* ---------- LEGER NILAI STS */
+Router.daftar('sts-leger', {
+  judul: 'Leger Nilai STS', kerangka: 'tabel',
+  param: function (q) { return paramSts('sts-leger', q, true); },
+  muat: function (q) { var x = this.param(q); return x.kelas ? [[x.gabungan ? 'sts.tingkat' : 'sts.kelas', x.payload]] : []; },
+  render: function (ctx) {
+    var x = this.param(ctx.q), st = ctx.st; st.periode = Pilih.periodeNilai(x.per); st.kelas = x.kelas;
+    if (!x.kelas) return tanpaKelasSts(ctx, 'sts-leger', 'Leger Nilai STS', x);
+    return Q(x.gabungan ? 'sts.tingkat' : 'sts.kelas', x.payload).then(function (d0) {
+      if (ctx.basi()) return;
+      var satu = function (d) {
+        var umum = d.mapel.filter(function (m) { return m.kelompok === 'Umum'; }), kej = d.mapel.filter(function (m) { return m.kelompok !== 'Umum'; }), mp = umum.concat(kej), s = d.stat;
+        var sel = function (v, m, utama) { return '<td class="tengah' + (utama ? ' sts-v' : '') + (m && v !== null && v !== undefined && v < m.kkm ? ' bawah-kkm' : '') + '">' + (v === null || v === undefined ? '<span class="redup">–</span>' : v) + '</td>'; };
+        return '<div class="grid g4 hp2" style="margin-bottom:20px">' + [['group', 'w-biru', 'Total Siswa', s.total + ' Siswa'], ['insert_chart', 'w-biru', 'Rata-rata STS', fmt.rata(s.rataSts)], ['done_all', 'w-hijau', 'STS Lengkap', s.lengkap + ' / ' + s.total + ' Siswa'], ['warning', 'w-oranye', 'STS < KKTP', s.bawahKKM + ' Nilai']].map(function (k, i) { return '<div class="kartu stat-h"><div class="ik-wadah ' + k[1] + '" style="width:48px;height:48px;border-radius:12px;display:grid;place-items:center">' + ikon(k[0]) + '</div><div><div class="redup" style="font-size:13px">' + k[2] + '</div><div class="nilai" style="font-weight:700' + (i === 3 && s.bawahKKM ? ';color:var(--oranye-tua)' : '') + '">' + k[3] + '</div></div></div>'; }).join('') + '</div>' +
+          '<div class="kartu rapat"><div class="kartu-kepala"><h3>Leger Nilai STS · <span style="color:var(--biru)">' + esc(d.kelas) + '</span></h3><p>UH = ulangan harian, Tgs = tugas · Geser tabel ke kanan untuk melihat seluruh mata pelajaran</p></div><div class="tabel-wadah" style="margin-top:14px;max-height:calc(100vh - 220px)"><table class="data leger-sts"><thead>' +
+          '<tr><th rowspan="3" class="lekat" style="width:50px">No</th><th rowspan="3" class="sembunyi-hp">NIS</th><th rowspan="3" class="lekat-2" style="left:50px;min-width:180px">Nama</th>' + mp.map(function (m, i) { return '<th colspan="5" class="tengah pisah" style="' + (i < umum.length ? 'background:var(--biru-muda);color:var(--biru)' : 'background:#D1FAE5;color:var(--hijau-tua)') + '" title="' + esc(m.nama) + ' · KKTP ' + m.kkm + '">' + esc(m.singkat) + '</th>'; }).join('') + '<th colspan="3" class="tengah pisah">Absensi</th></tr>' +
+          '<tr>' + mp.map(function () { return '<th class="tengah pisah" colspan="2">UH</th><th class="tengah" colspan="2">Tugas</th><th class="tengah" rowspan="2">STS</th>'; }).join('') + '<th class="tengah pisah" rowspan="2">S</th><th class="tengah" rowspan="2">I</th><th class="tengah" rowspan="2">A</th></tr>' +
+          '<tr>' + mp.map(function () { return '<th class="tengah pisah">1</th><th class="tengah">2</th><th class="tengah">1</th><th class="tengah">2</th>'; }).join('') + '</tr></thead><tbody>' +
+          (d.siswa.length ? d.siswa.map(function (b) { return '<tr><td class="lekat redup">' + b.no + '</td><td class="mono sembunyi-hp">' + esc(b.nis) + '</td><td class="lekat-2" style="left:50px"><b style="font-weight:600">' + esc(b.nama) + '</b></td>' + mp.map(function (m) { var v = b.nilai[m.kode] || { uh: [], tugas: [] }; return sel(v.uh[0]).replace('<td class="tengah', '<td class="tengah pisah') + sel(v.uh[1]) + sel(v.tugas[0]) + sel(v.tugas[1]) + sel(v.sts, m, true); }).join('') + '<td class="tengah pisah">' + (b.absen.sakit || 0) + '</td><td class="tengah">' + (b.absen.izin || 0) + '</td><td class="tengah' + (b.absen.alpa ? '" style="color:var(--merah);font-weight:700' : '') + '">' + (b.absen.alpa || 0) + '</td></tr>'; }).join('')
+            : '<tr><td colspan="99">' + kosong('Belum ada siswa', '', 'group') + '</td></tr>') + '</tbody></table></div>' +
+          '<div class="kaki-tabel"><span>Menampilkan ' + d.siswa.length + ' siswa · ' + s.lengkap + ' sudah lengkap nilai STS semua mapel</span><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--oranye-tua);margin-right:6px"></i>Nilai &lt; KKTP · – belum diisi</span></div></div>';
+      };
+      ctx.el.innerHTML = judulHal('Leger Nilai STS', esc(App.boot.set.NAMA_SINGKAT || '') + ' • Rekap UH, tugas, dan STS semester ' + esc(d0.periode.semester + ' ' + d0.periode.tahun)) +
+        filterKelas(st, x, '<button class="btn excel" data-aksi="excel">' + ikon('description', 'k') + ' Unduh Excel' + (x.gabungan ? ' (satu lembar per kelas)' : '') + '</button>') + infoXII(x) +
+        (x.gabungan ? (d0.daftar.length ? d0.daftar.map(satu).join('<div style="height:28px"></div>') : '<div class="kartu">' + kosong('Belum ada kelas', 'Tidak ada kelas pada tingkat ini.', 'school') + '</div>') : satu(d0));
+      pasangFilterKelas(ctx, 'sts-leger');
+      ctx.aksi('excel', function () { unduhBerkas(namaBerkas('Leger STS ' + d0.kelas + ' ' + d0.periode.tahun.replace('/', '-') + ' ' + d0.periode.semester) + '.xlsx', Ekspor.stsLegerXLSX(d0, App.boot.set), MIME_XLSX); toast('Leger STS diunduh.'); });
+    });
+  }
+});
+
+/* ---------- CETAK RAPORT STS */
+Router.daftar('sts-raport', {
+  judul: 'Cetak Raport STS', kerangka: 'md',
+  param: function (q) { return paramSts('sts-raport', q); },
+  muat: function (q) { var x = this.param(q); return x.kelas ? [['sts.kelas', x.payload]] : []; },
+  render: function (ctx) {
+    var x = this.param(ctx.q), st = ctx.st; st.periode = Pilih.periodeNilai(x.per); st.kelas = x.kelas;
+    if (!x.kelas) return tanpaKelasSts(ctx, 'sts-raport', 'Cetak Raport STS', x);
+    return Q('sts.kelas', x.payload).then(function (d) {
+      if (ctx.basi()) return;
+      var s = d.siswa.filter(function (z) { return z.nisn === (ctx.q.nisn || st.nisn); })[0] || d.siswa[0], cari = '';
+      if (s) st.nisn = s.nisn;
+      var lenc = function (z) { return z.lengkap ? '<span class="lencana hijau">Lengkap</span>' : '<span class="lencana oranye">' + z.kurang.length + ' mapel kosong</span>'; };
+      var daftar = function () { var f = d.siswa.filter(function (z) { return !cari || z.nama.toLowerCase().indexOf(cari) >= 0 || String(z.nis).indexOf(cari) >= 0; }); return f.map(function (z) { return '<button data-aksi="pilih" data-n="' + esc(z.nisn) + '" class="' + (s && z.nisn === s.nisn ? 'aktif' : '') + '"><b>' + esc(z.nama) + '</b>' + lenc(z) + '<small>' + esc(z.nis) + ' • ' + esc(d.kelas) + '</small></button>'; }).join('') || '<div class="redup" style="padding:16px">Tidak ada siswa.</div>'; };
+      var nLengkap = d.siswa.filter(function (z) { return z.lengkap; }).length;
+      ctx.el.innerHTML = judulHal('Cetak Raport STS', 'Pratinjau, unduh, dan cetak raport Sumatif Tengah Semester ' + esc(d.periode.semester + ' ' + d.periode.tahun) + ' · kertas ' + esc(d.kop.kertas || 'A4'),
+        '<button class="btn" data-aksi="kelasXlsx">' + ikon('grid_on', 'k') + ' Excel 1 kelas</button><button class="btn" data-aksi="kelasPdf">' + ikon('picture_as_pdf', 'k') + ' PDF 1 kelas</button>') +
+        filterKelas(st, x) + infoXII(x) +
+        (s ? '<div class="raport-tata"><div class="kiri"><div class="kep"><div class="baris renggang"><h3 style="font-size:17px;font-weight:600">Daftar Siswa</h3><span class="lencana">' + esc(d.kelas) + '</span></div><div class="input-ikon">' + ikon('search') + '<input class="input" id="cariSts" placeholder="Cari nama atau NIS…"></div><small class="redup">' + nLengkap + ' lengkap · ' + (d.siswa.length - nLengkap) + ' belum lengkap</small></div><div class="daftar-pilih daftar-siswa" id="lsSts" style="max-height:none;flex:1">' + daftar() + '</div></div>' +
+          '<div class="kanan"><div class="bilah"><h3>' + esc(s.nama) + ' ' + lenc(s) + '</h3><button class="btn excel" data-aksi="xlsx">' + ikon('grid_on', 'k') + ' Unduh Excel</button><button class="btn pdf" data-aksi="pdf">' + ikon('picture_as_pdf', 'k') + ' Unduh PDF</button>' + (DALAM_BINGKAI ? '' : '<button class="btn" data-aksi="cetak">' + ikon('print', 'k') + ' Cetak</button>') + '</div>' +
+          '<div class="lembar-wadah">' + (!s.lengkap ? '<div class="kurang"><b>' + ikon('warning', 'k') + ' Nilai STS belum diisi</b><ul>' + s.kurang.slice(0, 8).map(function (k) { return '<li>' + esc(k) + '</li>'; }).join('') + (s.kurang.length > 8 ? '<li>dan ' + (s.kurang.length - 8) + ' lainnya</li>' : '') + '</ul></div>' : '') +
+          Ekspor.stsHTML(d, s) + '</div></div></div>' : '<div class="kartu">' + kosong('Belum ada siswa di kelas ini', '', 'group') + '</div>');
+      pasangFilterKelas(ctx, 'sts-raport');
+      var dasar = function (z) { return 'Raport STS ' + (z ? z.nama + ' ' : 'Kelas ') + d.kelas + ' ' + d.periode.tahun.replace('/', '-') + ' ' + d.periode.semester; };
+      var unduh = function (b, nama, buat, mime, pesan) { b.classList.add('memuat'); setTimeout(function () { unduhBerkas(namaBerkas(nama), buat(), mime); b.classList.remove('memuat'); toast(pesan); }, 20); };
+      ctx.on('input', '#cariSts', function (e, t) { cari = t.value.toLowerCase(); $('#lsSts', ctx.el).innerHTML = daftar(); });
+      ctx.aksi('pilih', function (e, t) { st.nisn = t.dataset.n; Router.ke('sts-raport', { periode: st.periode, kelas: st.kelas, nisn: t.dataset.n }, true); });
+      ctx.aksi('pdf', function (e, b) { unduh(b, dasar(s) + '.pdf', function () { return Ekspor.stsPDF(d, [s]); }, 'application/pdf', 'Raport STS PDF diunduh.'); });
+      ctx.aksi('xlsx', function (e, b) { unduh(b, dasar(s) + '.xlsx', function () { return Ekspor.stsXLSX(d, [s]); }, MIME_XLSX, 'Raport STS Excel diunduh.'); });
+      ctx.aksi('cetak', function () { CetakF4.cetak(Ekspor.stsHTML(d, s), { kertas: d.kop.kertas || 'A4', judul: 'Raport STS ' + s.nama }); });
+      ctx.aksi('kelasPdf', function (e, b) { if (!d.siswa.length) { toast('Belum ada siswa di kelas ini.', 'galat'); return; } unduh(b, dasar() + '.pdf', function () { return Ekspor.stsPDF(d, d.siswa); }, 'application/pdf', d.siswa.length + ' raport STS dalam 1 PDF diunduh.'); });
+      ctx.aksi('kelasXlsx', function (e, b) { if (!d.siswa.length) { toast('Belum ada siswa di kelas ini.', 'galat'); return; } unduh(b, dasar() + '.xlsx', function () { return Ekspor.stsXLSX(d, d.siswa); }, MIME_XLSX, d.siswa.length + ' raport STS (1 sheet per siswa) diunduh.'); });
     });
   }
 });

@@ -570,3 +570,30 @@ input[data-pil], input[data-pilsemua] { width: 17px; height: 17px; accent-color:
 .stat .atas .ik-wadah { flex-shrink: 0; } .stat .atas { gap: 6px; flex-wrap: wrap; }
 .urut-kol { font: inherit; font-weight: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; } .urut-kol:hover { color: var(--biru); }
 .input.terkunci { display: flex; align-items: center; gap: 8px; background: var(--kanvas); color: var(--teks-2); cursor: not-allowed; }
+
+/* ---------- raport STS / UTS: ukuran dalam pt kertas A4 (595,28), diskalakan dengan lebar kertas, font Arial */
+.kertas.sts { width: 794px; max-width: 100%; padding: 0 !important; zoom: 1 !important; container-type: inline-size; font-family: Arial, Helvetica, 'Liberation Sans', sans-serif; background: #fff; color: #000; }
+.sts .st { --p: calc(100cqw / 595.28); padding: calc(var(--p) * 36) calc(var(--p) * 62) calc(var(--p) * 40); font-size: calc(var(--p) * 8.5); line-height: 1.2; }
+.sts .st-kop { text-align: center; font-weight: 700; border-bottom: calc(var(--p) * 3.4) double #000; padding-bottom: calc(var(--p) * 2.5); }
+.sts .st-kop .s { font-size: calc(var(--p) * 20); line-height: 1.12; } .sts .st-kop .p { font-size: calc(var(--p) * 11); } .sts .st-kop .a { font-size: calc(var(--p) * 9); }
+.sts .st-jdl { text-align: center; margin: calc(var(--p) * 13) 0 calc(var(--p) * 15); } .sts .st-jdl b { display: block; font-size: calc(var(--p) * 11.5); line-height: calc(var(--p) * 14); }
+.sts .st-id { width: auto; border-collapse: collapse; margin-bottom: calc(var(--p) * 9); }
+.sts .st-id td { border: 0; padding: 0 calc(var(--p) * 2); height: calc(var(--p) * 13.5); font-size: calc(var(--p) * 9); vertical-align: middle; text-align: left; }
+.sts .st-id td:first-child { width: calc(var(--p) * 133); } .sts .st-id b { font-weight: 700; }
+.sts .st-t { width: 100%; border-collapse: collapse; table-layout: fixed; border: calc(var(--p) * 1.2) solid #000; }
+.sts .st-t th, .sts .st-t td { border: calc(var(--p) * .6) solid #000; padding: 0 calc(var(--p) * 3); height: calc(var(--p) * 14.4); font-size: calc(var(--p) * 8.5); text-align: center; vertical-align: middle; overflow-wrap: anywhere; }
+.sts .st-t thead th { background: #4F81BD; color: #fff; font-weight: 700; height: calc(var(--p) * 12.5); font-size: calc(var(--p) * 8); line-height: 1.1; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sts .st-t thead tr.no th { background: #fff; color: #000; height: calc(var(--p) * 12); }
+.sts .st-t .l { text-align: left; } .sts .st-t .b, .sts .st-t .g td { font-weight: 700; }
+.sts .st-ttd { position: relative; height: calc(var(--p) * 222); margin-top: calc(var(--p) * 17); font-size: calc(var(--p) * 9); }
+.sts .st-ttd > div { position: absolute; display: flex; flex-direction: column; line-height: calc(var(--p) * 12); }
+.sts .st-ttd .st-kn { left: 67%; top: 0; right: 0; } .sts .st-ttd .st-kn .nm { margin-top: calc(var(--p) * 71); }
+.sts .st-ttd .st-kr { left: 0; width: calc(var(--p) * 156); top: calc(var(--p) * 24); text-align: center; } .sts .st-ttd .st-kr .nm { margin-top: calc(var(--p) * 71); }
+.sts .st-ttd .st-ks { left: 0; right: 0; top: calc(var(--p) * 141); text-align: center; } .sts .st-ttd .st-ks div { font-size: calc(var(--p) * 8.5); } .sts .st-ttd .st-ks .nm { margin-top: calc(var(--p) * 40); }
+@media print { .kertas.sts { width: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+table.data.leger-sts th, table.data.leger-sts td { padding: 6px 5px; min-width: 40px; }
+table.data.leger-sts thead th { height: 36px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; line-height: 1.15; }
+table.data.leger-sts thead tr:nth-child(2) th { top: 36px; } table.data.leger-sts thead tr:nth-child(3) th { top: 72px; height: 30px; font-size: 11px; }
+table.data.leger-sts thead th.lekat, table.data.leger-sts thead th.lekat-2, table.data.leger-sts thead th.sembunyi-hp { top: 0; }
+.leger-sts .pisah { border-left: 2px solid var(--garis-kuat, #CBD5E1) !important; }
+.leger-sts td.sts-v { font-weight: 700; background: var(--lembut); }
