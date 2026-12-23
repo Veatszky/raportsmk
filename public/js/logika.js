@@ -8,7 +8,7 @@
    ===================================================================== */
 var CC = typeof CC === 'object' && CC ? CC : {};
 CC.A = CC.A || {};
-CC.VERSI = '1.9.0';
+CC.VERSI = '1.9.1';
 
 /* ---------- Skema tab (header baris 1). Tab ber-akhiran _P dibuat per periode. */
 CC.SKEMA = {
@@ -445,7 +445,7 @@ CC.A['cp.daftar'] = { roles: ['guru', 'admin'], fn: function (ctx, p) {
 } };
 CC.A['cp.simpan'] = { roles: ['guru', 'admin'], tulis: true, fn: function (ctx, p) {
   var desk = CC.str(p.deskripsi);
-  if (desk.length > 500) throw CC.galat('VALIDATION', 'Deskripsi maksimal 500 karakter.', { deskripsi: 'Maksimal 500 karakter.' });
+  if (desk.length > 1000) throw CC.galat('VALIDATION', 'Deskripsi maksimal 1000 karakter.', { deskripsi: 'Maksimal 1000 karakter.' });
   if (CC.TINGKAT.indexOf(p.tingkat) < 0) throw CC.galat('VALIDATION', 'Tingkat tidak valid.');
   return CC.env.kunci(function () {
     var per = CC.periode(p), thAktif = CC.periodeAktif().tahun, m = CC.mapelByKode(CC.str(p.mapel));

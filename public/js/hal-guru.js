@@ -191,8 +191,8 @@ Router.daftar('capaian', {
         editor = '<div class="kartu" id="editorCP"><div class="cp-kepala"><div style="min-width:0"><div class="baris" style="gap:10px"><h2>' + esc(pilih.nama) + '</h2>' + (pilih.deskripsi ? '<span class="lencana hijau">Terisi</span>' : '<span class="lencana oranye">Belum</span>') + '</div>' +
           '<p class="redup">' + esc(pilih.mapel) + ' • ' + esc(pilih.kelompok) + ' • ' + esc(pilih.kelas.length ? pilih.kelas.join(', ') : 'Tingkat ' + pilih.tingkat) + '</p></div>' +
           '<label class="cp-fase">Fase<input class="input" name="fase" value="' + esc(pilih.fase) + '" maxlength="3" placeholder="E / F" autocapitalize="characters" title="Bisa diisi manual, tercetak di raport"' + (d.bisaUbah ? '' : ' readonly') + '></label></div>' +
-          '<div class="bidang" data-bidang="deskripsi"><div class="baris renggang"><label class="lbl" for="taCP">Capaian Kompetensi</label><small id="hitungCP" style="font-weight:600">' + pilih.deskripsi.length + '/500 karakter</small></div>' +
-          '<textarea class="input" id="taCP" maxlength="500" rows="5" placeholder="Contoh: Peserta didik mampu merancang dan membangun aplikasi web dinamis…"' + (d.bisaUbah ? '' : ' readonly') + '>' + esc(pilih.deskripsi) + '</textarea>' +
+          '<div class="bidang" data-bidang="deskripsi"><div class="baris renggang"><label class="lbl" for="taCP">Capaian Kompetensi</label><small id="hitungCP" style="font-weight:600">' + pilih.deskripsi.length + '/1000 karakter</small></div>' +
+          '<textarea class="input" id="taCP" maxlength="1000" rows="8" placeholder="Contoh: Peserta didik mampu merancang dan membangun aplikasi web dinamis…"' + (d.bisaUbah ? '' : ' readonly') + '>' + esc(pilih.deskripsi) + '</textarea>' +
           '<small>Kata "Peserta didik" di awal kalimat diganti nama siswa saat raport dicetak.</small><span class="galat" hidden></span></div>' +
           '<div class="cp-aksi"><button class="btn" data-aksi="salin">' + ikon('content_copy', 'k') + ' Salin dari Semester Lain</button>' +
           (d.bisaUbah ? '<span class="baris"><button class="btn" data-aksi="simpan">' + ikon('save', 'k') + ' Simpan</button><button class="btn utama" data-aksi="simpan" data-lanjut="1">Simpan &amp; Lanjut ' + ikon('chevron_right', 'k') + '</button></span>' : '') + '</div>' +
@@ -209,7 +209,7 @@ Router.daftar('capaian', {
           : '<div class="kartu">' + kosong('Belum ada mapel untuk diisi', 'Capaian muncul untuk mapel yang Anda ampu. Hubungi admin bila penugasan belum diatur.', 'fact_check') + '</div>');
       var awal = pilih ? pilih.deskripsi : '', faseAwal = pilih ? pilih.fase : '';
       function perbarui(v) {
-        var h = $('#hitungCP', ctx.el); if (h) h.textContent = v.length + '/500 karakter';
+        var h = $('#hitungCP', ctx.el); if (h) h.textContent = v.length + '/1000 karakter';
         var p = $('#pratinjauCP', ctx.el), s = App.boot.set; if (!p) return;
         var ada = /^(peserta didik|siswa)\b/i.test(v.trim()), isi = v.trim().replace(/^(peserta didik|siswa)\s+(mampu\s+)?/i, ''); isi = isi.charAt(0).toLowerCase() + isi.slice(1);
         var aw = function (pre) { return ada ? '<i>Nama Siswa</i> ' + pre.charAt(0).toLowerCase() + pre.slice(1) : pre; };
