@@ -8,7 +8,7 @@
    ===================================================================== */
 var CC = typeof CC === 'object' && CC ? CC : {};
 CC.A = CC.A || {};
-CC.VERSI = '1.9.1';
+CC.VERSI = '1.9.2';
 
 /* ---------- Skema tab (header baris 1). Tab ber-akhiran _P dibuat per periode. */
 CC.SKEMA = {
@@ -49,14 +49,14 @@ CC.DEFAULT = {
   CP_D: 'Perlu bimbingan dalam',
   KERTAS: 'LEGAL', LOGO_KIRI: '', LOGO_KANAN: '', WATERMARK: '', TAMPIL_PERINGKAT: 'off', HARI_EFEKTIF: '110',
   /* sampul (cover) raport, ukuran F4 */
-  SAMPUL_SEKOLAH: 'SMK MEDIA INFORMATIKA', SAMPUL_NPSN: '20614573',
+  LOGO_SAMPUL: '', SAMPUL_SEKOLAH: 'SMK MEDIA INFORMATIKA', SAMPUL_NPSN: '20614573',
   SAMPUL_ALAMAT: 'Perum Dasana Indah Blok UF.III, Kel. Bojong Nangka\nKecamatan Kelapa Dua, Kab. Tangerang\nProvinsi Banten 15820',
   SAMPUL_KEMENTERIAN: 'KEMENTERIAN PENDIDIKAN, KEBUDAYAAN, RISET, DAN TEKNOLOGI\nREPUBLIK INDONESIA',
   SAMPUL_KEAHLIAN: ''
 };
 CC.SET_PUBLIK = ['NAMA_YAYASAN', 'NAMA_SEKOLAH', 'NAMA_SINGKAT', 'TAHUN_AKTIF', 'SEMESTER_AKTIF', 'KKM', 'BATAS_INPUT',
   'BOBOT_TUGAS', 'BOBOT_UH', 'BOBOT_UTS', 'BOBOT_UAS', 'JURUSAN_DAFTAR', 'EKSKUL_DAFTAR', 'KERTAS', 'TGL_RAPORT', 'TAMPIL_PERINGKAT', 'HARI_EFEKTIF'];
-CC.SET_BESAR = ['LOGO_KIRI', 'LOGO_KANAN', 'WATERMARK'];
+CC.SET_BESAR = ['LOGO_KIRI', 'LOGO_KANAN', 'WATERMARK', 'LOGO_SAMPUL'];
 CC.SESI_JAM = 24;
 CC.PERAN = { guru: 'Guru Mapel', wali: 'Wali Kelas', admin: 'Admin' };
 
@@ -624,7 +624,7 @@ CC.A['sampul.kelas'] = { roles: ['wali', 'admin'], fn: function (ctx, p) {
   var per = CC.periode(p), kls = CC.kelas(per.tahun, CC.str(p.kelas)); CC.bolehKelas(ctx.u, kls.nama, per);
   var s = CC.set();
   return {
-    sampul: { logo: s.LOGO_KIRI, sekolah: s.SAMPUL_SEKOLAH || s.NAMA_SEKOLAH, npsn: s.SAMPUL_NPSN || s.NPSN, alamat: s.SAMPUL_ALAMAT || s.ALAMAT, kementerian: s.SAMPUL_KEMENTERIAN },
+    sampul: { logo: s.LOGO_SAMPUL || s.LOGO_KIRI, logoSendiri: !!s.LOGO_SAMPUL, sekolah: s.SAMPUL_SEKOLAH || s.NAMA_SEKOLAH, npsn: s.SAMPUL_NPSN || s.NPSN, alamat: s.SAMPUL_ALAMAT || s.ALAMAT, kementerian: s.SAMPUL_KEMENTERIAN },
     kelas: kls.nama, periode: per, keahlian: CC.keahlianSampul(kls.jurusan, kls.jurusanAsli),
     siswa: CC.anggota(kls, per).map(function (x) { return { nisn: CC.str(x.nisn), nis: CC.str(x.nis), nama: CC.str(x.nama), kelas: kls.nama }; })
   };
@@ -1035,7 +1035,7 @@ CC.A['pengaturan.simpan'] = { roles: ['admin'], tulis: true, fn: function (ctx, 
     var bersih = {}; Object.keys(kh).slice(0, 40).forEach(function (k) { var x = kh[k] || {}; bersih[CC.str(k).slice(0, 20)] = { bidang: CC.str(x.bidang).slice(0, 120), program: CC.str(x.program).slice(0, 120), konsentrasi: CC.str(x.konsentrasi).slice(0, 120) }; });
     d.SAMPUL_KEAHLIAN = JSON.stringify(bersih);
   }
-  ['LOGO_KIRI', 'LOGO_KANAN', 'WATERMARK'].forEach(function (k) { if (d[k] && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d[k]) || d[k].length > 48000)) throw CC.galat('VALIDATION', 'Logo harus JPEG kecil (maks ±35 KB).'); });
+  ['LOGO_KIRI', 'LOGO_KANAN', 'WATERMARK', 'LOGO_SAMPUL'].forEach(function (k) { if (d[k] && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d[k]) || d[k].length > 48000)) throw CC.galat('VALIDATION', 'Logo harus JPEG kecil (maks ±35 KB).'); });
   return CC.env.kunci(function () {
     var n = 0, ubahBobot = false;
     Object.keys(d).forEach(function (k) {
