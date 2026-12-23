@@ -28,12 +28,14 @@ Router.daftar(id, {
     var pilihK = q.kelas !== undefined ? q.kelas : st.kelas, gabungan = pilihK && pilihK.charAt(0) === '*' && gab.some(function (g) { return g.v === pilihK; });
     var kelas = gabungan ? pilihK : kelasL.indexOf(q.kelas) >= 0 ? q.kelas : kelasL.indexOf(st.kelas) >= 0 ? st.kelas : ajar.length ? ajar[0].kelas : kelasL[0] || '';
     var mapelL, daftarK = gabungan ? kelasL.filter(function (n) { return tingkatDariNama(n) === kelas.slice(1); }) : (kelas ? [kelas] : []);
-    if (gabungan) { var sdh = {}; mapelL = []; daftarK.forEach(function (n) { Pilih.mapelUntuk(n).forEach(function (m) { if (!sdh[m.kode]) { sdh[m.kode] = 1; mapelL.push(m); } }); }); }
-    else mapelL = kelas ? Pilih.mapelUntuk(kelas) : [];
+    var jenis = sts ? 'sts' : 'sas';   /* mapel STS dan SAS dipisah: tiap menu hanya menampilkan mapel raportnya */
+    if (gabungan) { var sdh = {}; mapelL = []; daftarK.forEach(function (n) { Pilih.mapelUntuk(n, jenis).forEach(function (m) { if (!sdh[m.kode]) { sdh[m.kode] = 1; mapelL.push(m); } }); }); }
+    else mapelL = kelas ? Pilih.mapelUntuk(kelas, jenis) : [];
+    var mapelLain = !mapelL.length && kelas && !gabungan ? Pilih.mapelUntuk(kelas, sts ? 'sas' : 'sts') : [];
     var kode = mapelL.map(function (m) { return m.kode; });
     var ajarK = ajar.filter(function (a) { return daftarK.indexOf(a.kelas) >= 0 && kode.indexOf(a.mapel) >= 0; });
     var mapel = kode.indexOf(q.mapel) >= 0 ? q.mapel : kode.indexOf(st.mapel) >= 0 && (q.kelas === undefined || st.kelas === kelas) ? st.mapel : ajarK.length ? ajarK[0].mapel : kode[0] || '';
-    return { per: per, admin: admin, gabungan: gabungan, kelas: kelas, mapel: mapel, kelasL: kelasL, kelasOpsi: kelasOpsi, mapelL: mapelL, payload: Object.assign(gabungan ? { tingkat: kelas.slice(1), mapel: mapel, tahun: per.tahun, semester: per.semester } : { kelas: kelas, mapel: mapel, tahun: per.tahun, semester: per.semester }, sts ? { mode: 'sts' } : {}) };
+    return { per: per, admin: admin, gabungan: gabungan, kelas: kelas, mapel: mapel, kelasL: kelasL, kelasOpsi: kelasOpsi, mapelL: mapelL, mapelLain: mapelLain, payload: Object.assign(gabungan ? { tingkat: kelas.slice(1), mapel: mapel, tahun: per.tahun, semester: per.semester } : { kelas: kelas, mapel: mapel, tahun: per.tahun, semester: per.semester }, sts ? { mode: 'sts' } : {}) };
   },
   muat: function (q) { var x = this.param(q); return x.kelas && x.mapel ? [[x.gabungan ? 'nilai.tingkat' : 'nilai.daftar', x.payload]] : []; },
   render: function (ctx) {
@@ -42,7 +44,7 @@ Router.daftar(id, {
     var filter = '<div class="kartu" style="margin-bottom:20px"><div class="filter">' +
       (x.admin ? bidang({ nama: 'periode', label: 'Tahun Pelajaran · Semester', jenis: 'select', opsi: Pilih.opsiPeriode(st.periode) }) : '<div class="bidang"><span class="lbl">Tahun Pelajaran · Semester</span><div class="input terkunci" title="Diatur oleh admin">' + ikon('lock', 'k') + ' ' + esc(x.per.tahun + ' · ' + x.per.semester) + '</div></div>') +
       bidang({ nama: 'kelas', label: 'Kelas', jenis: 'select', opsi: x.kelasL.length ? Pilih.opsi(x.kelasOpsi, x.kelas) : '<option>Tidak ada kelas</option>' }) +
-      bidang({ nama: 'mapel', label: 'Mata Pelajaran', jenis: 'select', lebar: 'span 2', opsi: x.mapelL.length ? Pilih.opsi(x.mapelL.map(function (m) { return { v: m.kode, l: m.nama }; }), x.mapel) : '<option>Tidak ada mapel</option>' }) + '</div></div>';
+      bidang({ nama: 'mapel', label: 'Mata Pelajaran', jenis: 'select', lebar: 'span 2', opsi: x.mapelL.length ? opsiMapel(x.mapelL, x.mapel, sts) : '<option>Tidak ada mapel ' + (sts ? 'STS' : 'SAS') + '</option>' }) + '</div></div>';
     var pasangFilter = function () {
       ctx.on('change', '.filter select', function (e, t) {
         var q = { periode: st.periode, kelas: st.kelas, mapel: st.mapel }; q[t.name] = t.value;   /* ganti kelas: mapel yang sedang dipilih tetap dipertahankan bila ada di kelas baru */
@@ -50,8 +52,9 @@ Router.daftar(id, {
       });
     };
     if (!x.kelas || !x.mapel) {
-      var hanyaXII = sts && !x.kelasL.length && Pilih.kelasNilai(x.per.tahun).length > 0;
-      ctx.el.innerHTML = judulHal(JUDUL, sts ? 'Nilai ulangan harian, tugas, dan Sumatif Tengah Semester (STS/UTS)' : 'Kelola nilai tugas, ulangan harian, STS, dan SAS siswa') + filter + '<div class="kartu">' + (hanyaXII ? kosong('Tidak ada STS untuk kelas XII', 'Kelas XII hanya memiliki raport STS di semester Ganjil. Nilai semester Genap diisi di menu SAS / UAS.', 'info') : kosong('Belum ada kelas atau mapel', Sesi.punya('admin') ? 'Tambahkan kelas, mapel, dan penugasan guru di menu Mapel, Kelas & Pengguna.' : 'Anda belum memiliki penugasan mengajar. Hubungi admin kurikulum.', 'assignment')) + '</div>';
+      var hanyaXII = sts && !x.kelasL.length && Pilih.kelasNilai(x.per.tahun).length > 0, lain = x.mapelLain || [];
+      var pindah = lain.length ? kosong('Mapel ' + (sts ? 'STS' : 'SAS') + ' kelas ini belum ada', 'Mapel yang Anda ampu di ' + esc(x.kelas) + ' (' + esc(lain.slice(0, 3).map(function (m) { return m.nama; }).join(', ')) + (lain.length > 3 ? ', …' : '') + ') hanya dinilai di raport ' + (sts ? 'SAS' : 'STS') + '.', 'info') + '<div class="tengah" style="margin-top:-8px;padding-bottom:22px"><a class="btn utama" href="' + Router.url(sts ? 'nilai' : 'sts-nilai', { kelas: x.kelas, mapel: lain[0].kode }) + '">' + ikon('arrow_forward', 'k') + ' Buka Input Nilai ' + (sts ? 'SAS' : 'STS') + '</a></div>' : '';
+      ctx.el.innerHTML = judulHal(JUDUL, sts ? 'Nilai ulangan harian, tugas, dan Sumatif Tengah Semester (STS/UTS)' : 'Kelola nilai tugas, ulangan harian, STS, dan SAS siswa') + filter + '<div class="kartu">' + (pindah ? pindah : hanyaXII ? kosong('Tidak ada STS untuk kelas XII', 'Kelas XII hanya memiliki raport STS di semester Ganjil. Nilai semester Genap diisi di menu SAS / UAS.', 'info') : kosong('Belum ada kelas atau mapel', Sesi.punya('admin') ? 'Tambahkan kelas, mapel, dan penugasan guru di menu Mapel, Kelas & Pengguna.' : 'Anda belum memiliki penugasan mengajar. Hubungi admin kurikulum.', 'assignment')) + '</div>';
       pasangFilter(); return;
     }
     return Q(x.gabungan ? 'nilai.tingkat' : 'nilai.daftar', x.payload).then(function (d0) {
@@ -90,8 +93,8 @@ Router.daftar(id, {
         (bobotSama ? chip('Tugas', d.bobot.tugas + '%') + chip('UH', d.bobot.uh + '%') + chip('STS', d.bobot.tanpaSts ? '–' : d.bobot.uts + '%') + chip('SAS', d.bobot.uas + '%') + '<small class="redup">' + (ds.some(function (z) { return z.bobot.sendiri; }) ? 'diatur guru mapel' : 'bawaan sekolah, belum diatur guru') + '</small>'
           : '<small class="redup">Berbeda antar kelas. Buka Atur Bobot untuk menyamakan.</small>') +
         (bisa ? '<button class="btn kecil" data-aksi="bobot">' + ikon('edit', 'k') + ' Atur Bobot</button>' : '') + '</div>';
-      var petunjuk = sts ? (bisa ? '<div class="catatan">' + ikon('info') + '<span>Kolom UH dan Tugas bisa ditambah (maksimal ' + STSMAKS + ') atau dihapus lewat tombol × di judul kolom. Semua nilai STS di sini otomatis tampil, dan terkunci, di <b>SAS / UAS › Input Nilai</b>.</span></div>' : '')
-        : !adaStsV ? '<div class="catatan">' + ikon('info') + '<span>Kelas XII semester Genap tidak memiliki STS. Nilai akhir dihitung dari Tugas, UH, dan SAS.</span></div>'
+      var petunjuk = sts ? (bisa ? '<div class="catatan">' + ikon('info') + '<span>Kolom UH dan Tugas bisa ditambah (maksimal ' + STSMAKS + ') atau dihapus lewat tombol × di judul kolom. ' + (raportMapel(d.mapel) === 'STS' ? esc(d.mapel.nama) + ' hanya ada di raport STS, jadi tidak muncul di Input Nilai SAS.' : 'Semua nilai STS di sini otomatis tampil, dan terkunci, di <b>SAS / UAS › Input Nilai</b>.') + '</span></div>' : '')
+        : !adaStsV ? '<div class="catatan">' + ikon('info') + '<span>' + (raportMapel(d.mapel) === 'SAS' ? esc(d.mapel.nama) + ' hanya dinilai di raport SAS (tidak ada di raport STS), jadi semua kolom bisa diisi di sini.' : 'Kelas XII semester Genap tidak memiliki STS.') + ' Nilai akhir dihitung dari Tugas, UH, dan SAS.</span></div>'
         : '<div class="catatan">' + ikon('lock') + '<span>' + (kunciM.tugas || kunciM.uh ? 'Kolom bergembok (' + [kunciM.uh ? 'UH 1' + (kunciM.uh > 1 ? '–' + kunciM.uh : '') : '', kunciM.tugas ? 'Tugas 1' + (kunciM.tugas > 1 ? '–' + kunciM.tugas : '') : '', 'STS'].filter(Boolean).join(', ') + ') berasal dari Input Nilai STS dan tidak bisa diubah di sini.' : 'Nilai STS diisi di menu <b>STS / UTS › Input Nilai</b> dan tampil terkunci di sini.') + (bisa ? ' Tambahkan kolom Tugas/UH baru untuk nilai sesudah STS.' : '') + '</span></div>';
       var tombolKolom = bisa ? '<div class="baris aksi-nilai">' + (sts ? '' : '<button class="btn kecil" data-aksi="kolom" data-k="tugas">' + ikon('add', 'k') + ' Kolom Tugas</button><button class="btn kecil" data-aksi="kolom" data-k="uh">' + ikon('add', 'k') + ' Kolom UH</button>')
         + (sts ? '<button class="btn kecil" data-aksi="kolom" data-k="uh">' + ikon('add', 'k') + ' Kolom UH</button><button class="btn kecil" data-aksi="kolom" data-k="tugas">' + ikon('add', 'k') + ' Kolom Tugas</button>' : '') + '</div>' : '';
@@ -242,7 +245,7 @@ Router.daftar(id, {
         var b0 = d.bobot, bawaan = (p0 && p0.bobotBawaan) || b0, adaSendiri = ds.some(function (z) { return z.bobot.sendiri; });
         var kol = [['tugas', 'Tugas'], ['uh', 'Ulangan Harian (UH)'], ['uts', 'STS'], ['uas', 'SAS']];
         var isiM = '<form class="grid" onsubmit="return false" style="gap:14px"><p class="redup" style="margin:0;font-size:13px;line-height:20px">' + esc(d.mapel.nama) + ' · ' + esc(kelasIni.join(', ')) + '. Total keempat komponen harus 100%.</p>' +
-          '<div class="grid g2 bobot-isi">' + kol.map(function (k) { var mati = k[0] === 'uts' && tanpaSts; return bidang({ nama: k[0], label: k[1] + ' (%)', nilai: mati ? 0 : b0[k[0]], atribut: 'inputmode="decimal" maxlength="5" data-bobot' + (mati ? ' disabled' : ''), bantu: mati ? 'Kelas XII Genap tanpa STS.' : '' }); }).join('') + '</div>' +
+          '<div class="grid g2 bobot-isi">' + kol.map(function (k) { var mati = k[0] === 'uts' && tanpaSts; return bidang({ nama: k[0], label: k[1] + ' (%)', nilai: mati ? 0 : b0[k[0]], atribut: 'inputmode="decimal" maxlength="5" data-bobot' + (mati ? ' disabled' : ''), bantu: mati ? (raportMapel(d.mapel) === 'SAS' ? 'Mapel SAS saja, tanpa STS.' : 'Kelas XII Genap tanpa STS.') : '' }); }).join('') + '</div>' +
           '<div class="baris renggang" style="gap:8px"><span class="lencana" id="totBobotM"></span><small class="redup" id="rumusBobot" style="flex:1 1 220px"></small></div>' +
           (lain.length ? '<label class="item-progres pilih-centang"><input type="checkbox" name="semua" checked><span><b>Terapkan juga ke kelas lain</b><small>' + esc(lain.join(', ')) + '</small></span></label>' : '') +
           (adaSendiri ? '<button type="button" class="btn hantu kecil" data-bawaan style="justify-self:start">' + ikon('restart_alt', 'k') + ' Pakai bobot bawaan sekolah (' + [bawaan.tugas, bawaan.uh, bawaan.uts, bawaan.uas].join('/') + ')</button>' : '') + '</form>';

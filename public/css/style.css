@@ -679,3 +679,39 @@ table.data.leger-sts thead th.lekat, table.data.leger-sts thead th.lekat-2, tabl
   .ek-baris[data-ek] > :nth-child(3) { grid-row: 1; grid-column: 2; }
   .ek-aksi > .btn { flex: 1 1 auto; } .ek-aksi .isi { display: none; }
 }
+
+/* ===== v1.13: mapel STS berkelompok, format STS, mapel per raport ===== */
+.sts .st-t td.st-sub { padding-left: calc(var(--p) * 19); font-weight: 400; margin: 0; }
+.induk-mapel { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 12px; }
+.induk-mapel .ik { width: 13px; height: 13px; flex: none; }
+.fs-isi { display: grid; gap: 12px; }
+.fs-isi .catatan { margin: 0; }
+.fs-ringkas { gap: 8px; flex-wrap: wrap; }
+.fs-ringkas .pil { height: 28px; font-size: 12.5px; padding: 0 12px; }
+.fs-h { margin: 8px 0 0; font-size: 14.5px; }
+.fs-p { margin: -4px 0 0; font-size: 13px; line-height: 20px; }
+.fs-grup { border: 1px solid var(--garis); border-radius: 12px; background: var(--kartu); overflow: hidden; }
+.fs-grup > summary { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; padding: 12px 14px; cursor: pointer; list-style: none; }
+.fs-grup > summary::-webkit-details-marker { display: none; }
+.fs-grup > summary::before { content: ''; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; flex: none; opacity: .6; }
+.fs-grup[open] > summary::before { transform: rotate(45deg); }
+.fs-grup > summary small { color: var(--teks-2); flex: 1 1 140px; min-width: 0; }
+.fs-daftar { list-style: none; margin: 0; padding: 4px 14px 12px; display: grid; gap: 2px; }
+.fs-daftar li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--garis); font-size: 13.5px; min-width: 0; }
+.fs-daftar li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.fs-daftar li .lencana { flex: none; }
+.fs-daftar li.fs-kel { font-weight: 700; color: var(--biru); border-top: 0; padding-top: 10px; font-size: 12.5px; text-transform: uppercase; letter-spacing: .02em; }
+.fs-daftar li.fs-induk { font-weight: 700; }
+.fs-daftar li.fs-sub { padding-left: 18px; }
+.fs-lain { display: grid; gap: 8px; }
+.fs-pilih { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--garis); border-radius: 10px; cursor: pointer; background: var(--kartu); }
+.fs-pilih input { margin-top: 3px; width: 18px; height: 18px; flex: none; accent-color: var(--biru); }
+.fs-pilih > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; }
+.fs-pilih small { font-size: 12px; color: var(--teks-2); }
+select optgroup { font-weight: 700; font-style: normal; }
+@media (max-width: 767px) {
+  .fs-daftar { padding: 2px 12px 10px; }
+  .fs-daftar li { font-size: 13px; }
+  .fs-daftar li.fs-sub { padding-left: 12px; }
+}
+.leger-sub { display: block; font-size: 10.5px; font-weight: 600; opacity: .75; line-height: 1.1; }

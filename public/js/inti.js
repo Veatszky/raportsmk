@@ -5,7 +5,7 @@
    Pola: gas-scale-turbo2. Halaman TIDAK pernah memanggil fetch langsung.
    ===================================================================== */
 var CFG = window.CONFIG || {};
-var VERSI = '1.12.0';
+var VERSI = '1.13.0';
 var DEMO = CFG.USE_MOCK === true || /[?&]demo=1/.test(location.search) || !/^https?:\/\/\S+$/.test(CFG.GAS_API_URL || '') || /TEMPEL/.test(CFG.GAS_API_URL || '');
 
 /* ---------- utilitas */
@@ -63,7 +63,8 @@ var Muat = {
    ===================================================================== */
 var BACA = {};
 function aksiBaca(daftar) { daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; }); }
-aksiBaca('auth.config auth.boot dash.guru dash.wali dash.admin nilai.daftar nilai.tingkat cp.daftar absensi.daftar leger.data raport.kelas cari.indeks siswa.daftar kurikulum.data pengaturan.ambil log.daftar migrasi.pindai');
+aksiBaca('auth.config auth.boot dash.guru dash.wali dash.admin nilai.daftar nilai.tingkat cp.daftar absensi.daftar leger.data leger.tingkat peringkat.tingkat raport.kelas sampul.kelas ' +
+  'sts.absensi.daftar sts.kelas sts.tingkat sts.peringkat cari.indeks siswa.daftar kurikulum.data pengaturan.ambil log.daftar migrasi.pindai mapel.rencanaSts');
 function ApiError(code, message, fields) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; }
 ApiError.prototype = Object.create(Error.prototype);
 
@@ -264,9 +265,10 @@ var Pilih = {
     var urut = this.kelasNama(); return out.sort(function (a, b) { return urut.indexOf(a) - urut.indexOf(b); });
   },
   kelasInfo: function (nama) { return App.boot.kelas.filter(function (k) { return k.nama === nama; })[0] || null; },
-  mapelUntuk: function (kelas) {
-    var k = this.kelasInfo(kelas), semua = App.boot.mapel;
-    var cocok = !k ? semua : semua.filter(function (m) { var j = String(m.jurusan || '').split(','), t = String(m.tingkat || '').split(','); return (!m.jurusan || j.indexOf('Semua') >= 0 || (j.indexOf(k.jurusan) >= 0 || (k.jurusanAsli && j.indexOf(k.jurusanAsli) >= 0))) && (!m.tingkat || t.indexOf(k.tingkat) >= 0); });
+  /* jenis: 'sts' = mapel raport STS, 'sas' = mapel raport SAS, kosong = semua */
+  mapelUntuk: function (kelas, jenis) {
+    var k = this.kelasInfo(kelas), semua = App.boot.mapel.filter(function (m) { return cocokRaport(m, jenis); }), pisah = function (v) { return String(v || '').split(/[,;|]/).map(function (x) { return x.trim(); }).filter(Boolean); };
+    var cocok = !k ? semua : semua.filter(function (m) { var j = pisah(m.jurusan), t = pisah(m.tingkat); return (!j.length || j.indexOf('Semua') >= 0 || (j.indexOf(k.jurusan) >= 0 || (k.jurusanAsli && j.indexOf(k.jurusanAsli) >= 0))) && (!t.length || t.indexOf(k.tingkat) >= 0); });
     if (Sesi.punya('admin') || App.boot.wali.indexOf(kelas) >= 0) return cocok;
     var ajar = App.boot.ajar.filter(function (a) { return a.kelas === kelas; }).map(function (a) { return a.mapel; });
     return cocok.filter(function (m) { return ajar.indexOf(m.kode) >= 0; });
@@ -408,6 +410,21 @@ function lencanaKunci(k, ringkas) {
   var t = function (j, kunci) { return '<span class="lencana ' + (kunci ? 'abu' : 'hijau') + '">' + ikon(kunci ? 'lock' : 'lock_open', 'k') + j + (kunci ? ' dikunci' : ' terbuka') + '</span>'; };
   if (ringkas) return k.kunci && k.kunciSts ? '<span class="lencana abu">' + ikon('lock', 'k') + 'Dikunci</span>' : k.kunciSts ? '<span class="lencana abu">' + ikon('lock', 'k') + 'STS dikunci</span>' : k.kunci ? '<span class="lencana abu">' + ikon('lock', 'k') + 'SAS dikunci</span>' : '';
   return '<span class="kunci-lencana">' + t('STS', k.kunciSts) + t('SAS', k.kunci) + '</span>';
+}
+/* Mapel per raport: '' = STS & SAS, 'STS' = STS saja, 'SAS' = SAS saja */
+function raportMapel(m) { var r = String((m && m.raport) || '').toUpperCase(); return r === 'STS' || r === 'SAS' ? r : ''; }
+function cocokRaport(m, jenis) { var r = raportMapel(m); return jenis === 'sts' ? r !== 'SAS' : jenis === 'sas' ? r !== 'STS' : true; }
+function lencanaRaport(m, semua) { var r = raportMapel(m); return r === 'STS' ? '<span class="lencana">STS saja</span>' : r === 'SAS' ? '<span class="lencana oranye">SAS saja</span>' : semua ? '<span class="lencana abu">STS &amp; SAS</span>' : ''; }
+/* Opsi mapel untuk select. Di STS, sub-mapel dikelompokkan di bawah judul induknya (optgroup) agar mudah dicari. */
+function opsiMapel(daftar, nilai, sts) {
+  var html = '', grup = null, urut = daftar;
+  if (sts) { urut = []; var sdh = {}; daftar.forEach(function (m) { if (sdh[m.kode]) return; var g = m.induk ? String(m.induk) : ''; (g ? daftar.filter(function (x) { return String(x.induk || '') === g; }) : [m]).forEach(function (x) { sdh[x.kode] = 1; urut.push(x); }); }); }
+  urut.forEach(function (m) {
+    var g = sts && m.induk ? String(m.induk) : '';
+    if (g !== grup) { if (grup) html += '</optgroup>'; if (g) html += '<optgroup label="' + esc(g) + '">'; grup = g; }
+    html += '<option value="' + esc(m.kode) + '"' + (m.kode === nilai ? ' selected' : '') + '>' + esc(m.nama) + '</option>';
+  });
+  return html + (grup ? '</optgroup>' : '');
 }
 function pasKertas(root) {
   (root || document).querySelectorAll('.lembar-wadah > .kertas.rp').forEach(function (k) {
