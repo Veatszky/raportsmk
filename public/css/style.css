@@ -466,6 +466,33 @@ pre.log { background: #0F172A; color: var(--garis); border-radius: 12px; padding
 .laci .nav a span, .laci .nav button span, .laci .nav .judul-grup { display: block; }
 .laci .nav .judul-grup { padding: 12px 12px 4px; }
 
+/* ---------- sampul (cover) raport F4: semua ukuran dalam pt kertas (609,45 x 935,43), diskalakan dengan lebar kertas */
+.kertas.sampul { width: 812px; max-width: 100%; aspect-ratio: 609.45 / 935.43; padding: 0 !important; zoom: 1 !important; position: relative; overflow: hidden; container-type: inline-size; font-family: 'Times New Roman', Times, serif; color: #0E1729; line-height: 1.2; }
+.sampul .sp-bingkai { --p: calc(100cqw / 609.45); position: absolute; inset: 0; }
+.sampul .sp-bingkai::before, .sampul .sp-bingkai::after { content: ''; position: absolute; border: 0 solid #1D3A8A; pointer-events: none; }
+.sampul .sp-bingkai::before { left: calc(var(--p) * 50.45); top: calc(var(--p) * 50.45); right: calc(var(--p) * 50.45); bottom: calc(var(--p) * 50.05); border-width: calc(var(--p) * .7); }
+.sampul .sp-bingkai::after { left: calc(var(--p) * 52.3); top: calc(var(--p) * 52.3); right: calc(var(--p) * 52.3); bottom: calc(var(--p) * 51.9); border-width: calc(var(--p) * 1.2); }
+.sampul .sp-bingkai > * { position: absolute; margin: 0; }
+.sampul .sp-logo { left: calc(var(--p) * 243.7); top: calc(var(--p) * 77); width: calc(var(--p) * 122); height: calc(var(--p) * 122); object-fit: contain; }
+.sampul .sp-judul, .sampul .sp-smk, .sampul .sp-idj { left: 0; right: 0; text-align: center; font-weight: 700; }
+.sampul .sp-judul { top: calc(var(--p) * 211.3); font-size: calc(var(--p) * 21); line-height: calc(var(--p) * 27); }
+.sampul .sp-smk { top: calc(var(--p) * 275.7); font-size: calc(var(--p) * 15.5); line-height: calc(var(--p) * 17.5); color: #1D3A8A; }
+.sampul .sp-garis { left: calc(var(--p) * 213.2); top: calc(var(--p) * 333.3); width: calc(var(--p) * 183); height: calc(var(--p) * 1.8); background: #1D3A8A; }
+.sampul .sp-idj { top: calc(var(--p) * 366.6); font-size: calc(var(--p) * 12); line-height: calc(var(--p) * 14.4); color: #1D293B; }
+.sampul table { border-collapse: collapse; table-layout: fixed; }
+.sampul .sp-id { left: calc(var(--p) * 93); top: calc(var(--p) * 393); width: calc(var(--p) * 423); border: calc(var(--p) * .8) solid #1D3A8A; }
+.sampul .sp-id tr { height: calc(var(--p) * 39.4); } .sampul .sp-id tr + tr { border-top: calc(var(--p) * .6) solid #CBD5E1; }
+.sampul .sp-id th, .sampul .sp-id td { padding: 0; vertical-align: middle; font-size: calc(var(--p) * 11.5); text-align: left; overflow-wrap: anywhere; }
+.sampul .sp-id th { width: calc(var(--p) * 156); padding-left: calc(var(--p) * 15); font-weight: 700; }
+.sampul .sp-id td.t { width: calc(var(--p) * 16); font-weight: 700; } .sampul .sp-id td:last-child { padding-right: calc(var(--p) * 10); color: #000; }
+.sampul .sp-id td.nama { font-family: 'Arial Black', Arial, Helvetica, sans-serif; font-weight: 900; font-size: calc(var(--p) * 13.6); letter-spacing: .01em; line-height: 1.1; }
+.sampul .sp-sek { left: calc(var(--p) * 104); top: calc(var(--p) * 633.9); width: calc(var(--p) * 436); }
+.sampul .sp-sek th, .sampul .sp-sek td { padding: 0 0 calc(var(--p) * 11.9); vertical-align: top; text-align: left; font-weight: 700; font-size: calc(var(--p) * 11); line-height: calc(var(--p) * 15.6); }
+.sampul .sp-sek th { width: calc(var(--p) * 151); } .sampul .sp-sek td.t { width: calc(var(--p) * 25); }
+.sampul .sp-garis2 { left: calc(var(--p) * 93); top: calc(var(--p) * 774.9); width: calc(var(--p) * 423); height: calc(var(--p) * 1.2); background: #1D3A8A; }
+.sampul .sp-kaki { left: calc(var(--p) * 93); top: calc(var(--p) * 798.5); width: calc(var(--p) * 423); text-align: center; font-weight: 700; font-size: calc(var(--p) * 12.5); line-height: calc(var(--p) * 17.3); }
+@media print { .kertas.sampul { width: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
 /* ---------- cetak: hanya kertas raport */
 @media print {
   @page { size: legal; margin: 10mm; }

@@ -5,7 +5,7 @@
    Pola: gas-scale-turbo2. Halaman TIDAK pernah memanggil fetch langsung.
    ===================================================================== */
 var CFG = window.CONFIG || {};
-var VERSI = '1.8.1';
+var VERSI = '1.9.0';
 var DEMO = CFG.USE_MOCK === true || /[?&]demo=1/.test(location.search) || !/^https?:\/\/\S+$/.test(CFG.GAS_API_URL || '') || /TEMPEL/.test(CFG.GAS_API_URL || '');
 
 /* ---------- utilitas */
@@ -473,7 +473,7 @@ var KartuHp = {
 };
 
 var Shell = {
-  GRUP: { dashboard: 'Utama', nilai: 'Penilaian', capaian: 'Penilaian', absensi: 'Wali Kelas', leger: 'Wali Kelas', peringkat: 'Wali Kelas', raport: 'Wali Kelas', siswa: 'Administrasi', kurikulum: 'Administrasi', pengaturan: 'Administrasi' },
+  GRUP: { dashboard: 'Utama', nilai: 'Penilaian', capaian: 'Penilaian', absensi: 'Wali Kelas', leger: 'Wali Kelas', peringkat: 'Wali Kelas', raport: 'Wali Kelas', sampul: 'Wali Kelas', siswa: 'Administrasi', kurikulum: 'Administrasi', pengaturan: 'Administrasi' },
   pasang: function () {
     var b = App.boot, s = b.set, me = b.me;
     isiBody('<div id="muat"></div><div class="app">' +
@@ -501,7 +501,7 @@ var Shell = {
     b.menu.forEach(function (m) { var g = grup[m.id]; if (g !== g0 && g !== 'Utama') h += '<div class="judul-grup">' + g + '</div>'; g0 = g; h += '<a href="#/' + m.id + '" data-menu="' + m.id + '" title="' + esc(m.label) + '">' + ikon(m.ikon) + '<span>' + esc(m.label) + '</span></a>'; });
     $('#navUtama').innerHTML = h;
     var utama = ['dashboard'].concat(b.menu.map(function (m) { return m.id; }).filter(function (id) { return id !== 'dashboard'; }).slice(0, 3));
-    var label = { dashboard: 'Dashboard', nilai: 'Nilai', capaian: 'Capaian', absensi: 'Absensi', leger: 'Leger', peringkat: 'Peringkat', raport: 'Raport', siswa: 'Siswa', kurikulum: 'Kurikulum', pengaturan: 'Atur' };
+    var label = { dashboard: 'Dashboard', nilai: 'Nilai', capaian: 'Capaian', absensi: 'Absensi', leger: 'Leger', peringkat: 'Peringkat', raport: 'Raport', sampul: 'Sampul', siswa: 'Siswa', kurikulum: 'Kurikulum', pengaturan: 'Atur' };
     $('#navBawah').innerHTML = utama.map(function (id) { var m = b.menu.filter(function (x) { return x.id === id; })[0]; return '<a href="#/' + id + '" data-menu="' + id + '">' + ikon(m.ikon) + '<span>' + label[id] + '</span></a>'; }).join('') + '<button id="btnLainnya">' + ikon('more_horiz') + '<span>Lainnya</span></button>';
     $('#btnLainnya').onclick = function () { Shell.laci(); };
     if (this._aktif) this.aktifkan(this._aktif);

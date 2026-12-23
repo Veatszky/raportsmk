@@ -234,3 +234,49 @@ Router.daftar('raport', {
   }
 });
 
+
+/* ---------- CETAK SAMPUL (cover raport per siswa, F4 215 x 330 mm) */
+var CetakF4 = {                                   // sampul dicetak lewat bingkai tersembunyi: hanya lembar sampul, tepat 1 halaman F4
+  dok: function (html) {
+    var css = $('link[rel=stylesheet][href*="style.css"]'), href = css ? css.href : 'css/style.css';
+    return '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Sampul Raport</title><link rel="stylesheet" href="' + esc(href) + '">' +
+      '<style>@page { size: 215mm 330mm; margin: 0; } html, body { margin: 0; padding: 0; background: #fff; } .kertas.sampul { width: 215mm; max-width: none; height: 329.5mm; aspect-ratio: auto; margin: 0; border: 0; box-shadow: none; break-after: page; }</style></head><body>' + html + '</body></html>';
+  },
+  cetak: function (html) {
+    var f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    document.body.appendChild(f);
+    var buang = function () { setTimeout(function () { if (f.parentNode) f.remove(); }, 1000); };
+    f.onload = function () { setTimeout(function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Gagal membuka dialog cetak. Gunakan Unduh PDF.', 'galat'); } buang(); }, 150); };
+    var d = f.contentDocument; d.open(); d.write(this.dok(html)); d.close();
+  }
+};
+Router.daftar('sampul', {
+  judul: 'Cetak Sampul', kerangka: 'md',
+  param: function (q) { return paramKelasWali('sampul', q); },
+  muat: function (q) { var x = this.param(q); return x.kelas ? [['sampul.kelas', x.payload]] : []; },
+  render: function (ctx) {
+    var x = this.param(ctx.q), st = ctx.st; st.periode = Pilih.periodeNilai(x.per); st.kelas = x.kelas;
+    if (!x.kelas) return tanpaKelas(ctx, 'Cetak Sampul');
+    return Q('sampul.kelas', x.payload).then(function (d) {
+      if (ctx.basi()) return;
+      var s = d.siswa.filter(function (z) { return z.nisn === (ctx.q.nisn || st.nisn); })[0] || d.siswa[0], cari = '';
+      if (s) st.nisn = s.nisn;
+      var daftar = function () { var f = d.siswa.filter(function (z) { return !cari || z.nama.toLowerCase().indexOf(cari) >= 0 || String(z.nis).indexOf(cari) >= 0; }); return f.map(function (z) { return '<button data-aksi="pilih" data-n="' + esc(z.nisn) + '" class="' + (s && z.nisn === s.nisn ? 'aktif' : '') + '"><b>' + esc(z.nama) + '</b><small>NIS ' + esc(z.nis || '-') + ' • ' + esc(z.kelas) + '</small></button>'; }).join('') || '<div class="redup" style="padding:16px">Tidak ada siswa.</div>'; };
+      var kh = d.keahlian || {}, admin = Sesi.punya('admin');
+      var kurang = [!d.sampul.logo ? 'Logo sampul belum diunggah (Pengaturan > Raport > Logo kiri).' : '', !kh.bidang ? 'Bidang keahlian jurusan ' + (kh.kode || '') + ' belum diisi (Pengaturan > Raport > Sampul Raport).' : ''].filter(Boolean);
+      ctx.el.innerHTML = judulHal('Cetak Sampul', 'Sampul (cover) raport setiap siswa, ukuran F4 (215 × 330 mm)', '<button class="btn" data-aksi="kelasPdf">' + ikon('picture_as_pdf', 'k') + ' PDF 1 kelas</button>') +
+        filterKelas(st, x) +
+        (s ? '<div class="raport-tata"><div class="kiri"><div class="kep"><div class="baris renggang"><h3 style="font-size:17px;font-weight:600">Daftar Siswa</h3><span class="lencana">' + esc(d.kelas) + '</span></div><div class="input-ikon">' + ikon('search') + '<input class="input" id="cariSp" placeholder="Cari nama atau NIS…"></div><small class="redup">' + d.siswa.length + ' siswa · ' + esc(kh.konsentrasi || kh.nama || '') + '</small></div><div class="daftar-pilih daftar-siswa" id="lsSp" style="max-height:none;flex:1">' + daftar() + '</div></div>' +
+          '<div class="kanan"><div class="bilah"><h3>' + esc(s.nama) + '</h3><button class="btn pdf" data-aksi="pdf">' + ikon('picture_as_pdf', 'k') + ' Unduh PDF</button>' + (DALAM_BINGKAI ? '' : '<button class="btn" data-aksi="cetak">' + ikon('print', 'k') + ' Cetak</button>') + '</div>' +
+          '<div class="lembar-wadah">' + (kurang.length ? '<div class="catatan oranye" style="max-width:812px;margin:0 auto 16px">' + ikon('info') + '<span>' + kurang.map(esc).join('<br>') + (admin ? ' <a href="#/pengaturan?tab=raport">Buka Pengaturan</a>' : ' Hubungi admin untuk melengkapinya.') + '</span></div>' : '') +
+          Ekspor.sampulHTML(d, s) + '</div></div></div>' : '<div class="kartu">' + kosong('Belum ada siswa di kelas ini', '', 'group') + '</div>');
+      pasangFilterKelas(ctx, 'sampul');
+      var nm = function (z) { return namaBerkas('Sampul Raport ' + z.nama + ' ' + z.kelas) + '.pdf'; };
+      ctx.on('input', '#cariSp', function (e, t) { cari = t.value.toLowerCase(); $('#lsSp', ctx.el).innerHTML = daftar(); });
+      ctx.aksi('pilih', function (e, t) { st.nisn = t.dataset.n; Router.ke('sampul', { periode: st.periode, kelas: st.kelas, nisn: t.dataset.n }, true); });
+      ctx.aksi('pdf', function (e, b) { b.classList.add('memuat'); setTimeout(function () { unduhBerkas(nm(s), Ekspor.sampulPDF(d, [s]), 'application/pdf'); b.classList.remove('memuat'); toast('Sampul PDF diunduh.'); }, 20); });
+      ctx.aksi('cetak', function () { CetakF4.cetak(Ekspor.sampulHTML(d, s)); });
+      ctx.aksi('kelasPdf', function (e, b) { if (!d.siswa.length) { toast('Belum ada siswa di kelas ini.', 'galat'); return; } b.classList.add('memuat'); setTimeout(function () { unduhBerkas(namaBerkas('Sampul Raport Kelas ' + d.kelas) + '.pdf', Ekspor.sampulPDF(d, d.siswa), 'application/pdf'); b.classList.remove('memuat'); toast(d.siswa.length + ' sampul dalam 1 PDF diunduh.'); }, 20); });
+    });
+  }
+});

@@ -8,7 +8,7 @@
    ===================================================================== */
 var CC = typeof CC === 'object' && CC ? CC : {};
 CC.A = CC.A || {};
-CC.VERSI = '1.8.1';
+CC.VERSI = '1.9.0';
 
 /* ---------- Skema tab (header baris 1). Tab ber-akhiran _P dibuat per periode. */
 CC.SKEMA = {
@@ -47,7 +47,12 @@ CC.DEFAULT = {
   CP_B: 'Menunjukkan penguasaan yang baik dalam',
   CP_C: 'Menunjukkan penguasaan yang cukup dalam',
   CP_D: 'Perlu bimbingan dalam',
-  KERTAS: 'LEGAL', LOGO_KIRI: '', LOGO_KANAN: '', WATERMARK: '', TAMPIL_PERINGKAT: 'off', HARI_EFEKTIF: '110'
+  KERTAS: 'LEGAL', LOGO_KIRI: '', LOGO_KANAN: '', WATERMARK: '', TAMPIL_PERINGKAT: 'off', HARI_EFEKTIF: '110',
+  /* sampul (cover) raport, ukuran F4 */
+  SAMPUL_SEKOLAH: 'SMK MEDIA INFORMATIKA', SAMPUL_NPSN: '20614573',
+  SAMPUL_ALAMAT: 'Perum Dasana Indah Blok UF.III, Kel. Bojong Nangka\nKecamatan Kelapa Dua, Kab. Tangerang\nProvinsi Banten 15820',
+  SAMPUL_KEMENTERIAN: 'KEMENTERIAN PENDIDIKAN, KEBUDAYAAN, RISET, DAN TEKNOLOGI\nREPUBLIK INDONESIA',
+  SAMPUL_KEAHLIAN: ''
 };
 CC.SET_PUBLIK = ['NAMA_YAYASAN', 'NAMA_SEKOLAH', 'NAMA_SINGKAT', 'TAHUN_AKTIF', 'SEMESTER_AKTIF', 'KKM', 'BATAS_INPUT',
   'BOBOT_TUGAS', 'BOBOT_UH', 'BOBOT_UTS', 'BOBOT_UAS', 'JURUSAN_DAFTAR', 'EKSKUL_DAFTAR', 'KERTAS', 'TGL_RAPORT', 'TAMPIL_PERINGKAT', 'HARI_EFEKTIF'];
@@ -325,6 +330,7 @@ CC.menuUntuk = function (u) {
     { id: 'leger', label: 'Leger Nilai', ikon: 'table_chart', peran: ['wali', 'admin'] },
     { id: 'peringkat', label: 'Peringkat', ikon: 'leaderboard', peran: ['wali', 'admin'] },
     { id: 'raport', label: 'Cetak Raport', ikon: 'print', peran: ['wali', 'admin'] },
+    { id: 'sampul', label: 'Cetak Sampul', ikon: 'description', peran: ['wali', 'admin'] },
     { id: 'siswa', label: 'Data Siswa', ikon: 'group', peran: ['admin'] },
     { id: 'kurikulum', label: 'Mapel, Kelas & Pengguna', ikon: 'menu_book', peran: ['admin'] },
     { id: 'pengaturan', label: 'Pengaturan', ikon: 'settings', peran: ['admin'] }
@@ -599,6 +605,30 @@ CC.raportKelas = function (kls, per) {
   });
   return { kop: CC.kop(), kelas: kls.nama, periode: per, wali: { nama: wali.nama || CC.namaPengguna(kls.wali) || '', nip: wali.nip || '' }, genap: per.semester === 'Genap', siswa: siswa, bisaTerbit: per.aktif };
 };
+/* ---------- SAMPUL (cover) RAPORT */
+/* Bidang, program, dan konsentrasi keahlian per kode jurusan (Spektrum Keahlian SMK). Admin bisa mengubahnya di Pengaturan > Raport. */
+CC.KEAHLIAN_BAWAAN = {
+  DKV: ['Seni dan Ekonomi Kreatif', 'Desain Komunikasi Visual', 'Desain Komunikasi Visual ( DKV )'],
+  TKJ: ['Teknologi Informasi', 'Teknik Jaringan Komputer dan Telekomunikasi', 'Teknik Komputer dan Jaringan ( TKJ )'],
+  AKL: ['Bisnis dan Manajemen', 'Akuntansi dan Keuangan Lembaga', 'Akuntansi Keuangan Lembaga ( AKL )'],
+  AK: ['Bisnis dan Manajemen', 'Akuntansi dan Keuangan Lembaga', 'Akuntansi ( AK )']
+};
+CC.keahlianSampul = function (kode, asli) {
+  var jm = CC.jurusanMap(), simpan = CC.json(CC.set().SAMPUL_KEAHLIAN, {}) || {}, k = CC.str(kode), x = simpan[k] || (asli && simpan[asli]) || null;
+  if (x && (x.bidang || x.program || x.konsentrasi)) return { kode: k, nama: jm[k] || k, bidang: CC.str(x.bidang), program: CC.str(x.program), konsentrasi: CC.str(x.konsentrasi) };
+  var b = CC.KEAHLIAN_BAWAAN[k] || (asli && CC.KEAHLIAN_BAWAAN[asli]), nm = jm[k] || (asli && jm[asli]) || k;
+  return { kode: k, nama: nm, bidang: b ? b[0] : '', program: b ? b[1] : nm, konsentrasi: b ? b[2] : (nm + (k && k !== nm ? ' ( ' + k + ' )' : '')) };
+};
+CC.keahlianSemua = function () { return Object.keys(CC.jurusanMap()).map(function (k) { return CC.keahlianSampul(k); }); };
+CC.A['sampul.kelas'] = { roles: ['wali', 'admin'], fn: function (ctx, p) {
+  var per = CC.periode(p), kls = CC.kelas(per.tahun, CC.str(p.kelas)); CC.bolehKelas(ctx.u, kls.nama, per);
+  var s = CC.set();
+  return {
+    sampul: { logo: s.LOGO_KIRI, sekolah: s.SAMPUL_SEKOLAH || s.NAMA_SEKOLAH, npsn: s.SAMPUL_NPSN || s.NPSN, alamat: s.SAMPUL_ALAMAT || s.ALAMAT, kementerian: s.SAMPUL_KEMENTERIAN },
+    kelas: kls.nama, periode: per, keahlian: CC.keahlianSampul(kls.jurusan, kls.jurusanAsli),
+    siswa: CC.anggota(kls, per).map(function (x) { return { nisn: CC.str(x.nisn), nis: CC.str(x.nis), nama: CC.str(x.nama), kelas: kls.nama }; })
+  };
+} };
 CC.A['raport.kelas'] = { roles: ['wali', 'admin'], fn: function (ctx, p) {
   var per = CC.periode(p), kls = CC.kelas(per.tahun, CC.str(p.kelas)); CC.bolehKelas(ctx.u, kls.nama, per);
   return CC.raportKelas(kls, per);
@@ -988,7 +1018,7 @@ CC.A['pengaturan.ambil'] = { roles: ['admin'], fn: function () {
   var s = CC.set(), R = CC.env.rahasia, cid = R.get('GOOGLE_CLIENT_ID') || '';
   return { set: s, kelas: CC.kelasTahun(s.TAHUN_AKTIF).map(function (k) { return { nama: k.nama, tingkat: k.tingkat, jurusan: k.jurusan, kunci: CC.benar(k.kunci) }; }),
     agenda: CC.rows('Agenda').sort(function (a, b) { return CC.str(a.tanggal).localeCompare(CC.str(b.tanggal)); }),
-    keamanan: { googleClientId: cid, daruratUser: R.get('EMERGENCY_USER') || 'darurat' }, periode: CC.daftarPeriode(), tahunDaftar: CC.daftarTahun() };
+    keamanan: { googleClientId: cid, daruratUser: R.get('EMERGENCY_USER') || 'darurat' }, periode: CC.daftarPeriode(), tahunDaftar: CC.daftarTahun(), keahlian: CC.keahlianSemua() };
 } };
 CC.A['pengaturan.simpan'] = { roles: ['admin'], tulis: true, fn: function (ctx, p) {
   var d = p.data || {}, boleh = Object.keys(CC.DEFAULT);
@@ -1000,6 +1030,11 @@ CC.A['pengaturan.simpan'] = { roles: ['admin'], tulis: true, fn: function (ctx, 
   }
   if (d.TAHUN_AKTIF !== undefined && !/^\d{4}\/\d{4}$/.test(CC.str(d.TAHUN_AKTIF))) throw CC.galat('VALIDATION', 'Tahun pelajaran berformat 2026/2027.', { TAHUN_AKTIF: 'Format 2026/2027' });
   if (d.SEMESTER_AKTIF !== undefined && ['Ganjil', 'Genap'].indexOf(d.SEMESTER_AKTIF) < 0) throw CC.galat('VALIDATION', 'Semester Ganjil atau Genap.');
+  if (d.SAMPUL_KEAHLIAN !== undefined && CC.str(d.SAMPUL_KEAHLIAN)) {
+    var kh = CC.json(d.SAMPUL_KEAHLIAN, null); if (!kh || typeof kh !== 'object' || Array.isArray(kh)) throw CC.galat('VALIDATION', 'Data keahlian sampul tidak valid.');
+    var bersih = {}; Object.keys(kh).slice(0, 40).forEach(function (k) { var x = kh[k] || {}; bersih[CC.str(k).slice(0, 20)] = { bidang: CC.str(x.bidang).slice(0, 120), program: CC.str(x.program).slice(0, 120), konsentrasi: CC.str(x.konsentrasi).slice(0, 120) }; });
+    d.SAMPUL_KEAHLIAN = JSON.stringify(bersih);
+  }
   ['LOGO_KIRI', 'LOGO_KANAN', 'WATERMARK'].forEach(function (k) { if (d[k] && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d[k]) || d[k].length > 48000)) throw CC.galat('VALIDATION', 'Logo harus JPEG kecil (maks ±35 KB).'); });
   return CC.env.kunci(function () {
     var n = 0, ubahBobot = false;

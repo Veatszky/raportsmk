@@ -1,4 +1,4 @@
-# E-Raport SMK v1.8.1 di Vercel (Next.js)
+# E-Raport SMK v1.9.0 di Vercel (Next.js)
 
 Isi folder `public/` sama persis dengan folder `frontend/` versi GitHub Pages.
 Next.js hanya menyajikannya: saat alamat `/` dibuka, yang tampil adalah `public/index.html`.
@@ -27,7 +27,7 @@ Buat repo baru, misalnya `eraport-vercel`, lalu unggah **isi** folder ini
 ```
 git init
 git add .
-git commit -m "E-Raport SMK v1.8.1 (Next.js)"
+git commit -m "E-Raport SMK v1.9.0 (Next.js)"
 git branch -M main
 git remote add origin https://github.com/USERNAME/eraport-vercel.git
 git push -u origin main

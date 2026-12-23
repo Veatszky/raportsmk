@@ -109,12 +109,15 @@ var Ekspor = (function () {
   var W_REG = [250, 333, 408, 500, 500, 833, 778, 180, 333, 333, 500, 564, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 278, 278, 564, 564, 564, 444, 921, 722, 667, 667, 722, 611, 556, 722, 722, 333, 389, 722, 611, 889, 722, 722, 556, 722, 667, 556, 611, 722, 722, 944, 722, 722, 611, 333, 278, 333, 469, 500, 333, 444, 500, 444, 500, 444, 333, 500, 500, 278, 278, 500, 278, 778, 500, 500, 500, 500, 333, 389, 278, 500, 500, 722, 500, 500, 444, 480, 200, 480, 541];
   var W_BOLD = [250, 333, 555, 500, 500, 1000, 833, 278, 333, 333, 500, 570, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 333, 333, 570, 570, 570, 500, 930, 722, 667, 722, 722, 667, 611, 778, 778, 389, 500, 778, 667, 944, 722, 778, 611, 778, 722, 556, 667, 722, 722, 1000, 722, 722, 667, 333, 278, 333, 581, 500, 333, 500, 556, 444, 556, 444, 333, 500, 556, 278, 333, 556, 278, 833, 556, 500, 556, 556, 444, 389, 333, 556, 500, 722, 500, 500, 444, 394, 220, 394, 520];
   var W_BI = [250, 389, 555, 500, 500, 833, 778, 278, 333, 333, 500, 570, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 333, 333, 570, 570, 570, 500, 832, 667, 667, 667, 722, 667, 667, 722, 778, 389, 500, 667, 611, 889, 722, 722, 611, 722, 667, 556, 611, 722, 667, 889, 667, 611, 611, 333, 278, 333, 570, 500, 333, 500, 500, 444, 500, 444, 333, 500, 556, 278, 278, 500, 278, 778, 556, 500, 500, 500, 389, 389, 278, 556, 444, 667, 500, 444, 389, 348, 220, 348, 570];
+  /* Helvetica-Bold (pengganti Arial Black untuk nama siswa di sampul) */
+  var W_HB = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584];
+  function rgb(h) { return String(h).replace('#', '').match(/\w\w/g).map(function (v) { return (parseInt(v, 16) / 255).toFixed(3); }).join(' '); }
   var WIN = { 8211: 150, 8212: 151, 8216: 145, 8217: 146, 8220: 147, 8221: 148, 8226: 149, 8230: 133, 8364: 128 };
   function winAnsi(s) { var o = ''; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); if (c === 9 || c === 10 || c === 13) c = 32; o += String.fromCharCode(c < 256 ? c : WIN[c] || 63); } return o; }
   function PDF(w, h) { this.w = w; this.h = h; this.hal = []; this.cur = null; this.img = []; this.imgId = {}; }
   PDF.prototype = {
     halaman: function () { this.cur = []; this.hal.push(this.cur); return this.hal.length - 1; },
-    lebar: function (s, sz, b) { var t = winAnsi(String(s)), w = 0, tb = b === 'bi' ? W_BI : b ? W_BOLD : W_REG; for (var i = 0; i < t.length; i++) { var c = t.charCodeAt(i); w += c >= 32 && c <= 126 ? tb[c - 32] : 556; } return w * sz / 1000; },
+    lebar: function (s, sz, b) { var t = winAnsi(String(s)), w = 0, tb = b === 'bi' ? W_BI : b ? W_BOLD : W_REG; for (var i = 0; i < t.length; i++) { var c = t.charCodeAt(i); w += c >= 32 && c <= 126 ? (b === 'hb' ? W_HB : tb)[c - 32] : 556; } return w * sz / 1000; },
     bungkus: function (s, sz, b, maks) {
       var self = this, out = []; String(s === null || s === undefined ? '' : s).split(/\n/).forEach(function (par) {
         var kata = par.split(/\s+/).filter(Boolean), baris = '';
@@ -130,16 +133,18 @@ var Ekspor = (function () {
     teks: function (x, y, s, o) {
       o = o || {}; var sz = o.sz || 10, t = winAnsi(String(s === null || s === undefined ? '' : s)), lw = this.lebar(s, sz, o.b);
       if (o.al === 'c') x = x - lw / 2; else if (o.al === 'r') x = x - lw;
-      this.cur.push((o.w ? 'q 1 1 1 rg ' : '') + 'BT /' + (o.b === 'bi' ? 'F3' : o.b ? 'F2' : 'F1') + ' ' + sz + ' Tf ' + x.toFixed(2) + ' ' + (this.h - y).toFixed(2) + ' Td (' + t.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)') + ') Tj ET' + (o.w ? ' Q' : ''));
+      var wr = o.w ? '1 1 1' : o.warna ? rgb(o.warna) : '';
+      if (o.tebal) wr = wr || '0 0 0';                              // tebal ekstra: isi + garis tepi (mirip Arial Black)
+      this.cur.push((wr ? 'q ' + wr + ' rg ' + (o.tebal ? wr + ' RG ' + o.tebal + ' w 2 Tr ' : '') : '') + 'BT /' + (o.b === 'hb' ? 'F4' : o.b === 'bi' ? 'F3' : o.b ? 'F2' : 'F1') + ' ' + sz + ' Tf ' + x.toFixed(2) + ' ' + (this.h - y).toFixed(2) + ' Td (' + t.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)') + ') Tj ET' + (wr ? ' Q' : ''));
       if (o.u) this.garis(x, y + 1.6, x + lw, y + 1.6, 0.6);
       if (o.cor) this.garis(x, y - sz * 0.3, x + lw, y - sz * 0.3, 0.7);
       return lw;
     },
-    garis: function (x1, y1, x2, y2, lw) { this.cur.push((lw || 0.6) + ' w ' + x1.toFixed(2) + ' ' + (this.h - y1).toFixed(2) + ' m ' + x2.toFixed(2) + ' ' + (this.h - y2).toFixed(2) + ' l S'); },
+    garis: function (x1, y1, x2, y2, lw, warna) { this.cur.push((warna ? 'q ' + rgb(warna) + ' RG ' : '') + (lw || 0.6) + ' w ' + x1.toFixed(2) + ' ' + (this.h - y1).toFixed(2) + ' m ' + x2.toFixed(2) + ' ' + (this.h - y2).toFixed(2) + ' l S' + (warna ? ' Q' : '')); },
     kotak: function (x, y, w, h, o) {
       o = o || {}; var p = x.toFixed(2) + ' ' + (this.h - y - h).toFixed(2) + ' ' + w.toFixed(2) + ' ' + h.toFixed(2) + ' re ';
       if (o.isi) { var c = o.isi.match(/\w\w/g).map(function (v) { return (parseInt(v, 16) / 255).toFixed(3); }).join(' '); this.cur.push('q ' + c + ' rg ' + p + 'f Q'); }
-      if (o.garis !== false) this.cur.push((o.lw || 0.6) + ' w ' + p + 'S');
+      if (o.garis !== false) this.cur.push((o.warna ? 'q ' + rgb(o.warna) + ' RG ' : '') + (o.lw || 0.6) + ' w ' + p + 'S' + (o.warna ? ' Q' : ''));
     },
     gambar: function (dataUrl, x, y, w, h) {
       if (!dataUrl) return; var id = this.imgId[dataUrl];
@@ -149,9 +154,9 @@ var Ekspor = (function () {
     },
     selesai: function () {
       var objs = [], tambah = function (s) { objs.push(s); return objs.length; };
-      var katalog = tambah(''), halaman = tambah(''), f1 = tambah('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>'), f2 = tambah('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>'), f3 = tambah('<< /Type /Font /Subtype /Type1 /BaseFont /Times-BoldItalic /Encoding /WinAnsiEncoding >>');
+      var katalog = tambah(''), halaman = tambah(''), f1 = tambah('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>'), f2 = tambah('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>'), f3 = tambah('<< /Type /Font /Subtype /Type1 /BaseFont /Times-BoldItalic /Encoding /WinAnsiEncoding >>'), f4 = tambah('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
       var imgRef = this.img.map(function (im) { return tambah({ dict: '<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /' + (im.komp === 1 ? 'DeviceGray' : im.komp === 4 ? 'DeviceCMYK' : 'DeviceRGB') + ' /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.b.length + ' >>', bin: im.b }); });
-      var res = '<< /Font << /F1 ' + f1 + ' 0 R /F2 ' + f2 + ' 0 R /F3 ' + f3 + ' 0 R >>' + (imgRef.length ? ' /XObject << ' + imgRef.map(function (r, i) { return '/Im' + i + ' ' + r + ' 0 R'; }).join(' ') + ' >>' : '') + ' >>', self = this;
+      var res = '<< /Font << /F1 ' + f1 + ' 0 R /F2 ' + f2 + ' 0 R /F3 ' + f3 + ' 0 R /F4 ' + f4 + ' 0 R >>' + (imgRef.length ? ' /XObject << ' + imgRef.map(function (r, i) { return '/Im' + i + ' ' + r + ' 0 R'; }).join(' ') + ' >>' : '') + ' >>', self = this;
       var kids = this.hal.map(function (h) { var isi = h.join('\n'), c = tambah({ dict: '<< /Length ' + isi.length + ' >>', str: isi }); return tambah('<< /Type /Page /Parent ' + halaman + ' 0 R /MediaBox [0 0 ' + self.w.toFixed(2) + ' ' + self.h.toFixed(2) + '] /Resources ' + res + ' /Contents ' + c + ' 0 R >>'); });
       objs[katalog - 1] = '<< /Type /Catalog /Pages ' + halaman + ' 0 R >>';
       objs[halaman - 1] = '<< /Type /Pages /Kids [' + kids.map(function (k) { return k + ' 0 R'; }).join(' ') + '] /Count ' + kids.length + ' >>';
@@ -224,6 +229,71 @@ var Ekspor = (function () {
 
   /* ---------------- PDF RAPORT (Times New Roman, tata letak mengikuti raport referensi sekolah) */
   var BIRU = '4F81BD', BIRU_MUDA = 'DCE6F1';
+  /* ---------------- SAMPUL (cover) RAPORT, F4 215 x 330 mm, mengikuti contoh sampul Kurikulum Merdeka */
+  var SAMPUL = { navy: '1D3A8A', teks: '0E1729', judulId: '1D293B', garisBaris: 'CBD5E1' };
+  function barisSampul(d, s) {
+    var kh = d.keahlian || {};
+    return [['Nama Peserta Didik', kapital(s.nama), true], ['Nomor Induk Siswa', s.nis || '-'], ['Bidang Keahlian', kh.bidang || '-'], ['Program Keahlian', kh.program || '-'], ['Konsentrasi Keahlian', kh.konsentrasi || '-']];
+  }
+  function baris(t) { return String(t === null || t === undefined ? '' : t).split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean); }
+  function sampulPDF(d, daftar) {
+    var W = 609.45, H = 935.43, cx = W / 2, pdf = new PDF(W, H), sp = d.sampul || {}, C = SAMPUL;
+    var TX = 93, TW = 423;                                         // kotak identitas & garis bawah
+    daftar.forEach(function (s) {
+      pdf.halaman();
+      /* bingkai garis ganda */
+      pdf.kotak(50.8, 50.8, W - 101.6, H - 101.6 + 0.4, { lw: 0.7, warna: C.navy });
+      pdf.kotak(52.9, 52.9, W - 105.8, H - 105.8 + 0.4, { lw: 1.2, warna: C.navy });
+      if (sp.logo) pdf.gambar(sp.logo, cx - 61, 77, 122, 122);
+      pdf.teks(cx, 233, 'LAPORAN HASIL BELAJAR', { sz: 21, b: true, al: 'c', warna: C.teks });
+      pdf.teks(cx, 260, 'PESERTA DIDIK', { sz: 21, b: true, al: 'c', warna: C.teks });
+      pdf.teks(cx, 290.5, 'SEKOLAH MENENGAH KEJURUAN (SMK)', { sz: 15.5, b: true, al: 'c', warna: C.navy });
+      pdf.teks(cx, 308, 'KURIKULUM MERDEKA', { sz: 15.5, b: true, al: 'c', warna: C.navy });
+      pdf.garis(cx - 91.5, 334.2, cx + 91.5, 334.2, 1.8, C.navy);
+      pdf.teks(cx, 378.5, 'IDENTITAS PESERTA DIDIK', { sz: 12, b: true, al: 'c', warna: C.judulId });
+      /* tabel identitas */
+      var y0 = 393, rh = 39.4, rows = barisSampul(d, s);
+      rows.forEach(function (r, i) {
+        var y = y0 + i * rh, by = y + 23.6;
+        if (i) pdf.garis(TX, y, TX + TW, y, 0.6, C.garisBaris);
+        pdf.teks(108, by, r[0], { sz: 11.5, b: true, warna: C.teks }); pdf.teks(249, by, ':', { sz: 11.5, b: true, warna: C.teks });
+        var maks = TX + TW - 265 - 10;
+        if (r[2]) {                                                 // nama: huruf tebal tanpa kait, mengecil lalu dua baris bila panjang
+          var sz = 15; while (sz > 11 && pdf.lebar(r[1], sz, 'hb') > maks) sz -= 0.25;
+          var ln = pdf.lebar(r[1], sz, 'hb') > maks ? pdf.bungkus(r[1], sz, 'hb', maks).slice(0, 2) : [r[1]];
+          ln.forEach(function (t, q) { pdf.teks(265, by + (ln.length > 1 ? (q - 0.5) * (sz + 1.5) : 0) + 0.6, t, { sz: sz, b: 'hb', tebal: 0.5 }); });
+        } else {
+          var sz2 = 11.5; while (sz2 > 9 && pdf.lebar(r[1], sz2) > maks) sz2 -= 0.25;
+          var l2 = pdf.lebar(r[1], sz2) > maks ? pdf.bungkus(r[1], sz2, false, maks).slice(0, 2) : [r[1]];
+          l2.forEach(function (t, q) { pdf.teks(265, by + (l2.length > 1 ? (q - 0.5) * (sz2 + 1.5) : 0), t, { sz: sz2 }); });
+        }
+      });
+      pdf.kotak(TX, y0, TW, rh * rows.length, { lw: 0.8, warna: C.navy });
+      /* data sekolah */
+      var al = baris(sp.alamat), yy = 646;
+      [['Nama Sekolah', [kapital(sp.sekolah)]], ['NPSN', [sp.npsn || '-']], ['Alamat Sekolah', al.length ? al : ['-']]].forEach(function (r) {
+        pdf.teks(104, yy, r[0], { sz: 11, b: true, warna: C.teks }); pdf.teks(255, yy, ':', { sz: 11, b: true, warna: C.teks });
+        var ln = []; r[1].forEach(function (t) { ln = ln.concat(pdf.bungkus(t, 11, true, 540 - 280)); });
+        ln.slice(0, 4).forEach(function (u, q) { pdf.teks(280, yy + q * 15.6, u, { sz: 11, b: true, warna: C.teks }); });
+        yy += (Math.min(ln.length, 4) - 1) * 15.6 + 27.5;             // jarak antarbaris data seperti contoh
+      });
+      pdf.garis(TX, 775.5, TX + TW, 775.5, 1.2, C.navy);
+      var km = []; baris(sp.kementerian).forEach(function (t) { km = km.concat(pdf.bungkus(t, 12.5, true, TW)); });
+      km.forEach(function (t, q) { pdf.teks(cx, 812 + q * 17.3, t, { sz: 12.5, b: true, al: 'c', warna: C.teks }); });
+    });
+    return pdf.selesai();
+  }
+  /* Pratinjau HTML: ukuran mengikuti lebar kertas (satuan cqw), jadi sama di layar HP, laptop, dan saat dicetak */
+  function sampulHTML(d, s) {
+    var sp = d.sampul || {}, e = function (t) { return String(t === null || t === undefined ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var rows = barisSampul(d, s);
+    return '<div class="kertas sampul"><div class="sp-bingkai">' +
+      (sp.logo ? '<img class="sp-logo" src="' + e(sp.logo) + '" alt="">' : '<div class="sp-logo"></div>') +
+      '<div class="sp-judul">LAPORAN HASIL BELAJAR<br>PESERTA DIDIK</div><div class="sp-smk">SEKOLAH MENENGAH KEJURUAN (SMK)<br>KURIKULUM MERDEKA</div><div class="sp-garis"></div>' +
+      '<div class="sp-idj">IDENTITAS PESERTA DIDIK</div><table class="sp-id"><tbody>' + rows.map(function (r) { return '<tr><th>' + e(r[0]) + '</th><td class="t">:</td><td' + (r[2] ? ' class="nama"' : '') + '>' + e(r[1]) + '</td></tr>'; }).join('') + '</tbody></table>' +
+      '<table class="sp-sek"><tbody><tr><th>Nama Sekolah</th><td class="t">:</td><td>' + e(kapital(sp.sekolah)) + '</td></tr><tr><th>NPSN</th><td class="t">:</td><td>' + e(sp.npsn || '-') + '</td></tr><tr><th>Alamat Sekolah</th><td class="t">:</td><td>' + (baris(sp.alamat).map(e).join('<br>') || '-') + '</td></tr></tbody></table>' +
+      '<div class="sp-garis2"></div><div class="sp-kaki">' + baris(sp.kementerian).map(e).join('<br>') + '</div></div></div>';
+  }
   function ukuranKertas(n) { return n === 'LEGAL' ? [612, 1008] : n === 'F4' ? [609.45, 935.43] : [595.28, 841.89]; }
   function raportPDF(d, daftar) {
     var k = d.kop, uk = ukuranKertas(k.kertas), W = uk[0], H = uk[1], L = 64, R = W - 50, T = 38, B = H - 50;
@@ -395,5 +465,5 @@ var Ekspor = (function () {
     list.forEach(function (s, i) { var r = i + 1, g = { garis: true }; ws.set(r, 0, s.no === '' ? i + 1 : Number(s.no) || s.no, { garis: true, al: 'c' }); ws.set(r, 1, String(s.nis), g); ws.set(r, 2, s.nisn && s.nisn !== s.nis ? String(s.nisn) : "", g); ws.set(r, 3, s.nama, g); ws.set(r, 4, s.jk, { garis: true, al: 'c' }); ws.set(r, 5, s.jurusan, g); ws.set(r, 6, s.kelas, g); ws.set(r, 7, s.tahun, g); ws.set(r, 8, s.aktif || 'Aktif', g); });
     return buatXLSX([ws]);
   }
-  return { zip: zip, b64: b64, crc32: crc32, PDF: PDF, buatXLSX: buatXLSX, Lembar: Lembar, raportHTML: raportHTML, raportPDF: raportPDF, raportXLSX: raportXLSX, legerXLSX: legerXLSX, peringkatXLSX: peringkatXLSX, absensiXLSX: absensiXLSX, siswaXLSX: siswaXLSX };
+  return { zip: zip, b64: b64, crc32: crc32, PDF: PDF, buatXLSX: buatXLSX, Lembar: Lembar, raportHTML: raportHTML, raportPDF: raportPDF, sampulHTML: sampulHTML, sampulPDF: sampulPDF, raportXLSX: raportXLSX, legerXLSX: legerXLSX, peringkatXLSX: peringkatXLSX, absensiXLSX: absensiXLSX, siswaXLSX: siswaXLSX };
 })();
