@@ -132,6 +132,57 @@ var Absensi = {
   }
 };
 
+/* Tab Ekstrakurikuler STS: per siswa, daftar kegiatan + nilai/keterangan (opsional). Tercetak di baris Ekstrakurikuler · KEGIATAN raport STS. */
+Absensi.ekskulSts = function (ctx, d, kepala, x) {
+  var st = ctx.st, pilih = d.baris.filter(function (b) { return b.nisn === (ctx.q.nisn || st.nisnEk); })[0] || d.baris[0];
+  if (!pilih) { ctx.el.innerHTML = kepala + '<div class="kartu">' + kosong('Tidak ada siswa', '', 'group') + '</div>'; return; }
+  st.nisnEk = pilih.nisn;
+  var ro = d.bisaUbah ? '' : ' disabled', KET = ['Sangat Baik', 'Baik', 'Cukup', 'Aktif'], MAKS = 6;
+  var ekRow = function (e) {
+    var opsi = (d.ekskulDaftar || []).slice(); if (e.nama && opsi.indexOf(e.nama) < 0) opsi.push(e.nama);
+    return '<div class="ek-baris" data-ek><select class="input" data-f="nama" aria-label="Nama ekstrakurikuler"' + ro + '><option value="">pilih ekstrakurikuler</option>' + Pilih.opsi(opsi, e.nama) + '</select>' +
+      '<input class="input" data-f="ket" list="dlKetEk" maxlength="40" placeholder="Nilai / keterangan (opsional)" aria-label="Nilai atau keterangan" value="' + esc(e.ket || '') + '"' + ro + '>' +
+      (ro ? '<span></span>' : '<button class="btn-ikon hapus" data-aksi="hapusEk" aria-label="Hapus baris">' + ikon('delete', 'k') + '</button>') + '</div>';
+  };
+  var nIsi = d.baris.filter(function (b) { return b.ekskul.length; }).length;
+  ctx.el.innerHTML = kepala + '<datalist id="dlKetEk">' + KET.map(function (k) { return '<option value="' + k + '">'; }).join('') + '</datalist>' +
+    '<div class="md"><div class="kartu rapat"><div class="kartu-kepala" style="padding-bottom:14px"><h3>Daftar Siswa</h3><span class="redup">' + nIsi + '/' + d.baris.length + ' terisi</span></div><div class="daftar-pilih daftar-siswa">' +
+    d.baris.map(function (b) { return '<button data-aksi="pilihSiswa" data-n="' + esc(b.nisn) + '" class="' + (b.nisn === pilih.nisn ? 'aktif' : '') + '"><b>' + esc(b.nama) + '</b>' + (b.ekskul.length ? '<span class="lencana hijau">' + b.ekskul.length + ' ekskul</span>' : '<span class="lencana oranye">Belum</span>') + '<small>NIS ' + esc(b.nis) + ' • ' + (b.ekskul.length ? esc(b.ekskul.map(function (e) { return e.nama; }).join(', ')) + (b.ekskulSts ? '' : ' (dari SAS)') : 'belum ada ekskul') + '</small></button>'; }).join('') + '</div></div>' +
+    '<div class="kartu" id="edEk"><div class="baris" style="flex-wrap:nowrap"><span class="avatar">' + esc(inisial(pilih.nama)) + '</span><div style="min-width:0"><h3 style="font-size:18px">' + esc(pilih.nama) + '</h3><small class="redup">NIS ' + esc(pilih.nis) + ' • ' + esc(d.kelas) + '</small></div></div>' +
+    (!pilih.ekskulSts && pilih.ekskul.length ? '<div class="catatan" style="margin-top:14px">' + ikon('info') + '<span>Daftar ini diambil dari Kehadiran &amp; Catatan SAS. Simpan untuk menetapkannya sebagai ekstrakurikuler STS.</span></div>' : '') +
+    '<hr class="garis-pemisah" style="margin:18px 0"><div class="baris renggang" style="margin-bottom:10px"><b>Ekstrakurikuler</b>' + (ro ? '' : '<button class="btn kecil" data-aksi="tambahEk">' + ikon('add', 'k') + ' Tambah</button>') + '</div>' +
+    '<div id="lsEk" style="display:grid;gap:10px">' + (pilih.ekskul.length ? pilih.ekskul.map(ekRow).join('') : ekRow({})) + '</div>' +
+    '<p class="redup" style="font-size:13px;margin-top:12px">Tercetak di baris <b>Ekstrakurikuler · KEGIATAN</b> raport STS. Nilai/keterangan boleh dikosongkan (tercetak "-"). Pilihan ekskul diatur admin di Pengaturan.</p>' +
+    (ro ? '' : '<hr class="garis-pemisah" style="margin:20px 0"><div class="baris ek-aksi"><button class="btn" data-aksi="ekSemua">' + ikon('done_all', 'k') + ' Terapkan ke semua siswa</button><span class="isi"></span><button class="btn" data-aksi="simpanEk" data-lanjut="0">' + ikon('save', 'k') + ' Simpan</button><button class="btn utama" data-aksi="simpanEk" data-lanjut="1">Simpan &amp; lanjut ' + ikon('arrow_forward', 'k') + '</button></div>') + '</div></div>';
+  var ambil = function () { return $$('[data-ek]', ctx.el).map(function (r) { return { nama: $('[data-f=nama]', r).value, ket: $('[data-f=ket]', r).value.trim() }; }).filter(function (e) { return e.nama; }); };
+  var awal = JSON.stringify(ambil());
+  Router.penjaga = function () { return !ro && JSON.stringify(ambil()) !== awal ? 'Ekstrakurikuler ' + pilih.nama + ' belum disimpan. Tinggalkan?' : null; };
+  var ke = function (nisn) { st.nisnEk = nisn; Router.penjaga = null; Router.ke('sts-absensi', { periode: st.periode, kelas: st.kelas, tab: 'ekskul', nisn: nisn }, true); };
+  ctx.aksi('pilihSiswa', function (e, t) { Router.cekPenjaga().then(function (ok) { if (ok) ke(t.dataset.n); }); });
+  ctx.aksi('tambahEk', function () { if ($$('[data-ek]', ctx.el).length >= MAKS) { toast('Maksimal ' + MAKS + ' ekstrakurikuler per siswa.', 'info'); return; } $('#lsEk', ctx.el).insertAdjacentHTML('beforeend', ekRow({})); $$('[data-ek] select', ctx.el).slice(-1)[0].focus(); });
+  ctx.aksi('hapusEk', function (e, t) { var r = t.closest('[data-ek]'); if ($$('[data-ek]', ctx.el).length > 1) r.remove(); else { $('[data-f=nama]', r).value = ''; $('[data-f=ket]', r).value = ''; } });
+  var cekGanda = function (l) { var lihat = {}; return l.filter(function (e) { var k = e.nama.toLowerCase(); if (lihat[k]) return true; lihat[k] = 1; return false; }).length; };
+  ctx.aksi('simpanEk', function (e, btn) {
+    var data = ambil(), lanjut = btn.dataset.lanjut === '1', idx = d.baris.indexOf(pilih), next = d.baris[idx + 1];
+    if (cekGanda(data)) { toast('Ada ekstrakurikuler yang dipilih dua kali.', 'galat'); return; }
+    btn.classList.add('memuat');
+    T('sts.ekskul.simpan', { kelas: d.kelas, nisn: pilih.nisn, ekskul: data }, { sesudah: [['sts.absensi.daftar', x.payload]] }).then(function (r) {
+      Router.penjaga = null; toast(r.pesan);
+      if (lanjut && next) ke(next.nisn); else Router.muatUlang();
+    }, function (er) { btn.classList.remove('memuat'); galatToast(er); });
+  });
+  ctx.aksi('ekSemua', function (e, btn) {
+    var data = ambil();
+    if (!data.length) { toast('Pilih minimal satu ekstrakurikuler lebih dulu.', 'info'); return; }
+    if (cekGanda(data)) { toast('Ada ekstrakurikuler yang dipilih dua kali.', 'galat'); return; }
+    konfirmasi('Terapkan ke semua siswa ' + esc(d.kelas) + '?', '<b>' + esc(data.map(function (z) { return z.nama + (z.ket ? ' (' + z.ket + ')' : ''); }).join(', ')) + '</b> ditambahkan ke ' + d.baris.length + ' siswa. Ekstrakurikuler lain yang sudah diisi tetap ada.', 'Terapkan').then(function (ok) {
+      if (!ok) return;
+      btn.classList.add('memuat');
+      T('sts.ekskul.simpan', { kelas: d.kelas, semua: true, ekskul: data }, { sesudah: [['sts.absensi.daftar', x.payload]] }).then(function (r) { Router.penjaga = null; toast(r.pesan); Router.muatUlang(); }, function (er) { btn.classList.remove('memuat'); galatToast(er); });
+    });
+  });
+};
+
 /* ---------- LEGER */
 Router.daftar('leger', {
   judul: 'Leger Nilai SAS', kerangka: 'tabel',
@@ -164,30 +215,37 @@ Router.daftar('leger', {
   }
 });
 
-/* ---------- PERINGKAT */
-Router.daftar('peringkat', {
-  judul: 'Peringkat SAS', kerangka: 'tabel',
-  param: function (q) { return paramGabungan('peringkat', q); },
-  muat: function (q) { var x = this.param(q); return x.kelas ? [[x.gabungan ? 'peringkat.tingkat' : 'leger.data', x.payload]] : []; },
+/* ---------- PERINGKAT (SAS: dari leger nilai akhir · STS: dari rata-rata UH, Tugas, dan STS) */
+function halPeringkat(id, sts) {
+var JUDUL = sts ? 'Peringkat STS' : 'Peringkat SAS';
+Router.daftar(id, {
+  judul: JUDUL, kerangka: 'tabel',
+  param: function (q) { return sts ? paramSts(id, q, true) : paramGabungan(id, q); },
+  aksiData: function (x) { return sts ? 'sts.peringkat' : x.gabungan ? 'peringkat.tingkat' : 'leger.data'; },
+  muat: function (q) { var x = this.param(q); return x.kelas ? [[this.aksiData(x), x.payload]] : []; },
   render: function (ctx) {
     var x = this.param(ctx.q), st = ctx.st; st.periode = Pilih.periodeNilai(x.per); st.kelas = x.kelas;
-    if (!x.kelas) return tanpaKelas(ctx, 'Peringkat Siswa');
-    return Q(x.gabungan ? 'peringkat.tingkat' : 'leger.data', x.payload).then(function (d) {
+    if (!x.kelas) return sts ? tanpaKelasSts(ctx, id, JUDUL, x) : tanpaKelas(ctx, 'Peringkat Siswa');
+    return Q(this.aksiData(x), x.payload).then(function (d) {
       if (ctx.basi()) return;
       var urut = d.baris.filter(function (b) { return b.peringkat; }).sort(function (a, b) { return a.peringkat - b.peringkat || a.nama.localeCompare(b.nama); }), cari = '';
       var p = function (b, kls, label) { return b ? '<div class="kartu ' + kls + '"><span class="lencana ' + (kls === 'p1' ? 'oranye' : kls === 'p3' ? 'oranye' : 'abu') + '">' + ikon(kls === 'p1' ? 'trophy' : 'workspace_premium', 'k') + ' ' + label + '</span><div class="av">' + esc(inisial(b.nama)) + '</div><div class="nm">' + esc(b.nama) + '</div><small>' + (d.gabungan ? esc(b.kelas) : 'NISN: ' + esc(b.nisn)) + '</small><div class="rt"><span>Rata-rata Nilai</span><b>' + fmt.rata(b.rata) + '</b></div></div>' : '<div></div>'; };
-      var tabel = function () { var f = urut.filter(function (b) { return !cari || b.nama.toLowerCase().indexOf(cari) >= 0 || String(b.nisn).indexOf(cari) >= 0; }); return f.map(function (b) { return '<tr><td><span class="no-pil' + (b.peringkat <= 3 ? ' emas' : '') + '">' + b.peringkat + '</span></td><td class="mono">' + esc(b.nisn) + '</td><td><b style="font-weight:600">' + esc(b.nama) + '</b>' + (b.lengkap ? '' : ' <span class="lencana oranye" title="' + esc(b.kurang.join(', ')) + '">Nilai belum lengkap</span>') + '</td>' + (d.gabungan ? '<td>' + esc(b.kelas) + '</td>' : '') + '<td class="kanan redup">' + fmt.angka(b.jumlah) + '</td><td class="kanan"><b>' + fmt.rata(b.rata) + '</b></td></tr>'; }).join('') || '<tr><td colspan="6">' + kosong('Belum ada nilai', '', 'leaderboard') + '</td></tr>'; };
-      ctx.el.innerHTML = judulHal('Peringkat Siswa', (d.gabungan ? 'Peringkat gabungan seluruh jurusan pada tingkat ini, berdasarkan rata-rata nilai raport.' : 'Rekapitulasi peringkat akademik berdasarkan rata-rata nilai raport kelas.'), '<span class="pil" style="background:#fff;border:1px solid var(--garis);color:var(--teks-2)">' + ikon('sync', 'k') + ' Dihitung otomatis dari leger • ' + esc(d.kelas) + '</span>') +
-        filterKelas(st, x, '<button class="btn excel" data-aksi="excel">' + ikon('download', 'k') + ' Unduh Excel</button>') +
+      var tabel = function () { var f = urut.filter(function (b) { return !cari || b.nama.toLowerCase().indexOf(cari) >= 0 || String(b.nisn).indexOf(cari) >= 0; }); return f.map(function (b) { return '<tr><td><span class="no-pil' + (b.peringkat <= 3 ? ' emas' : '') + '">' + b.peringkat + '</span></td><td class="mono">' + esc(b.nisn) + '</td><td><b style="font-weight:600">' + esc(b.nama) + '</b>' + (b.lengkap ? '' : ' <span class="lencana oranye" title="' + esc(b.kurang.join(', ')) + '">' + (sts ? 'STS belum lengkap' : 'Nilai belum lengkap') + '</span>') + '</td>' + (d.gabungan ? '<td>' + esc(b.kelas) + '</td>' : '') + '<td class="kanan redup">' + fmt.angka(b.jumlah) + '</td><td class="kanan"><b>' + fmt.rata(b.rata) + '</b></td></tr>'; }).join('') || '<tr><td colspan="6">' + kosong('Belum ada nilai', '', 'leaderboard') + '</td></tr>'; };
+      var dasar = sts ? 'rata-rata nilai STS per mapel (UH, Tugas, dan STS)' : 'rata-rata nilai raport';
+      ctx.el.innerHTML = judulHal(sts ? 'Peringkat Siswa STS' : 'Peringkat Siswa', (d.gabungan ? 'Peringkat gabungan seluruh jurusan pada tingkat ini, berdasarkan ' + dasar + '.' : 'Rekapitulasi peringkat akademik berdasarkan ' + dasar + (sts ? ' semester ' + esc(d.periode.semester + ' ' + d.periode.tahun) : ' kelas') + '.'), '<span class="pil pil-sumber">' + ikon('sync', 'k') + ' Dihitung otomatis dari ' + (sts ? 'leger STS' : 'leger') + ' • ' + esc(d.kelas) + '</span>') +
+        filterKelas(st, x, '<button class="btn excel" data-aksi="excel">' + ikon('download', 'k') + ' Unduh Excel</button>') + (sts ? infoXII(x) : '') +
         (urut.length ? '<div class="podium">' + p(urut[1], 'p2', 'Peringkat ' + (urut[1] ? urut[1].peringkat : 2)) + p(urut[0], 'p1', 'Peringkat 1') + p(urut[2], 'p3', 'Peringkat ' + (urut[2] ? urut[2].peringkat : 3)) + '</div>' : '') +
         '<div class="kartu rapat"><div class="kartu-kepala"><div><h3>Daftar Peringkat Kelas ' + esc(d.kelas) + '</h3><p>' + urut.length + ' dari ' + d.baris.length + ' siswa • Peringkat sama menunjukkan nilai rata-rata seri</p></div><div class="input-ikon" style="min-width:220px">' + ikon('search') + '<input class="input" id="cariRk" placeholder="Cari nama atau NISN…"></div></div>' +
         '<div class="tabel-wadah" style="margin-top:14px"><table class="data kartu-hp"><thead><tr><th>Peringkat</th><th>NISN</th><th>Nama Siswa</th>' + (d.gabungan ? '<th>Kelas</th>' : '') + '<th class="kanan">Jumlah Nilai</th><th class="kanan">Rata-rata</th></tr></thead><tbody id="tbRk">' + tabel() + '</tbody></table></div></div>';
-      pasangFilterKelas(ctx, 'peringkat');
+      pasangFilterKelas(ctx, id);
       ctx.on('input', '#cariRk', function (e, t) { cari = t.value.toLowerCase(); $('#tbRk', ctx.el).innerHTML = tabel(); });
-      ctx.aksi('excel', function () { unduhBerkas(namaBerkas('Peringkat ' + d.kelas + ' ' + d.periode.tahun.replace('/', '-') + ' ' + d.periode.semester) + '.xlsx', Ekspor.peringkatXLSX(d, App.boot.set), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); toast('Peringkat diunduh.'); });
+      ctx.aksi('excel', function () { unduhBerkas(namaBerkas('Peringkat ' + (sts ? 'STS ' : '') + d.kelas + ' ' + d.periode.tahun.replace('/', '-') + ' ' + d.periode.semester) + '.xlsx', Ekspor.peringkatXLSX(d, App.boot.set), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); toast('Peringkat ' + (sts ? 'STS ' : '') + 'diunduh.'); });
     });
   }
 });
+}
+halPeringkat('peringkat', false);
+halPeringkat('sts-peringkat', true);
 
 /* ---------- CETAK RAPORT */
 var MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -309,20 +367,23 @@ function tanpaKelasSts(ctx, id, judul, x) {
 
 /* ---------- KEHADIRAN STS */
 Router.daftar('sts-absensi', {
-  judul: 'Input Kehadiran STS', kerangka: 'tabel',
+  judul: 'Kehadiran & Ekstrakurikuler STS', kerangka: 'tabel',
   param: function (q) { var x = paramSts('sts-absensi', q); x.aksi = { daftar: 'sts.absensi.daftar', simpan: 'sts.absensi.simpan' }; x.hari = App.boot.set.HARI_EFEKTIF_STS; return x; },
   muat: function (q) { var x = this.param(q); return x.kelas ? [['sts.absensi.daftar', x.payload]] : []; },
   render: function (ctx) {
     var x = this.param(ctx.q), st = ctx.st; st.periode = Pilih.periodeNilai(x.per); st.kelas = x.kelas;
-    if (!x.kelas) return tanpaKelasSts(ctx, 'sts-absensi', 'Input Kehadiran STS', x);
+    if (!x.kelas) return tanpaKelasSts(ctx, 'sts-absensi', 'Kehadiran & Ekstrakurikuler STS', x);
+    var tab = ctx.q.tab || st.tab || 'hadir'; if (tab !== 'ekskul') tab = 'hadir'; st.tab = tab;
     return Q('sts.absensi.daftar', x.payload).then(function (d) {
       if (ctx.basi()) return;
-      var kepala = judulHal('Input Kehadiran STS <span class="lencana">' + esc(d.kelas) + '</span>', 'Ketidakhadiran siswa sampai Sumatif Tengah Semester ' + esc(d.periode.semester + ' ' + d.periode.tahun) + '. Terpisah dari kehadiran SAS.',
+      var kepala = judulHal('Kehadiran & Ekstrakurikuler STS <span class="lencana">' + esc(d.kelas) + '</span>', 'Ketidakhadiran dan kegiatan ekstrakurikuler siswa untuk raport Sumatif Tengah Semester ' + esc(d.periode.semester + ' ' + d.periode.tahun) + '. Terpisah dari data SAS.',
         '<button class="btn" data-aksi="ekspor">' + ikon('download', 'k') + ' Ekspor Rekap</button>') + filterKelas(st, x) + infoXII(x) +
-        (!d.bisaUbah ? '<div class="catatan oranye" style="margin-bottom:16px">' + ikon('info') + '<span>' + (d.periode.aktif === false ? 'Periode ini bukan periode aktif.' : 'Hanya wali kelas ' + esc(d.kelas) + ' yang dapat mengubah data ini.') + ' Tampilan hanya-baca.</span></div>' : '');
-      ctx.aksi('ekspor', function () { unduhBerkas(namaBerkas('Rekap Kehadiran STS ' + d.kelas + ' ' + d.periode.tahun.replace('/', '-') + ' ' + d.periode.semester) + '.xlsx', Ekspor.absensiXLSX(d, App.boot.set), MIME_XLSX); toast('Rekap kehadiran STS diunduh.'); });
-      pasangFilterKelas(ctx, 'sts-absensi');
-      Absensi.hadir(ctx, d, kepala, x);
+        (!d.bisaUbah ? '<div class="catatan oranye" style="margin-bottom:16px">' + ikon('info') + '<span>' + (d.periode.aktif === false ? 'Periode ini bukan periode aktif.' : 'Hanya wali kelas ' + esc(d.kelas) + ' yang dapat mengubah data ini.') + ' Tampilan hanya-baca.</span></div>' : '') +
+        '<div class="tab-garis" role="tablist"><button data-aksi="tab" data-t="hadir" class="' + (tab === 'hadir' ? 'aktif' : '') + '">' + ikon('event_available', 'k') + ' Kehadiran</button><button data-aksi="tab" data-t="ekskul" class="' + (tab === 'ekskul' ? 'aktif' : '') + '">' + ikon('sports_soccer', 'k') + ' Ekstrakurikuler</button></div>';
+      ctx.aksi('tab', function (e, t) { Router.cekPenjaga().then(function (ok) { if (ok) { st.tab = t.dataset.t; Router.ke('sts-absensi', { periode: st.periode, kelas: st.kelas, tab: t.dataset.t }); } }); });
+      ctx.aksi('ekspor', function () { unduhBerkas(namaBerkas('Rekap Kehadiran Ekskul STS ' + d.kelas + ' ' + d.periode.tahun.replace('/', '-') + ' ' + d.periode.semester) + '.xlsx', Ekspor.absensiXLSX(d, App.boot.set), MIME_XLSX); toast('Rekap kehadiran & ekskul STS diunduh.'); });
+      pasangFilterKelas(ctx, 'sts-absensi', { tab: tab });
+      if (tab === 'hadir') Absensi.hadir(ctx, d, kepala, x); else Absensi.ekskulSts(ctx, d, kepala, x);
     });
   }
 });

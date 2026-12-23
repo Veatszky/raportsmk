@@ -33,7 +33,7 @@ Router.daftar(id, {
     var kode = mapelL.map(function (m) { return m.kode; });
     var ajarK = ajar.filter(function (a) { return daftarK.indexOf(a.kelas) >= 0 && kode.indexOf(a.mapel) >= 0; });
     var mapel = kode.indexOf(q.mapel) >= 0 ? q.mapel : kode.indexOf(st.mapel) >= 0 && (q.kelas === undefined || st.kelas === kelas) ? st.mapel : ajarK.length ? ajarK[0].mapel : kode[0] || '';
-    return { per: per, admin: admin, gabungan: gabungan, kelas: kelas, mapel: mapel, kelasL: kelasL, kelasOpsi: kelasOpsi, mapelL: mapelL, payload: gabungan ? { tingkat: kelas.slice(1), mapel: mapel, tahun: per.tahun, semester: per.semester } : { kelas: kelas, mapel: mapel, tahun: per.tahun, semester: per.semester } };
+    return { per: per, admin: admin, gabungan: gabungan, kelas: kelas, mapel: mapel, kelasL: kelasL, kelasOpsi: kelasOpsi, mapelL: mapelL, payload: Object.assign(gabungan ? { tingkat: kelas.slice(1), mapel: mapel, tahun: per.tahun, semester: per.semester } : { kelas: kelas, mapel: mapel, tahun: per.tahun, semester: per.semester }, sts ? { mode: 'sts' } : {}) };
   },
   muat: function (q) { var x = this.param(q); return x.kelas && x.mapel ? [[x.gabungan ? 'nilai.tingkat' : 'nilai.daftar', x.payload]] : []; },
   render: function (ctx) {
@@ -45,7 +45,7 @@ Router.daftar(id, {
       bidang({ nama: 'mapel', label: 'Mata Pelajaran', jenis: 'select', lebar: 'span 2', opsi: x.mapelL.length ? Pilih.opsi(x.mapelL.map(function (m) { return { v: m.kode, l: m.nama }; }), x.mapel) : '<option>Tidak ada mapel</option>' }) + '</div></div>';
     var pasangFilter = function () {
       ctx.on('change', '.filter select', function (e, t) {
-        var q = { periode: st.periode, kelas: st.kelas, mapel: st.mapel }; q[t.name] = t.value; if (t.name === 'kelas') q.mapel = '';
+        var q = { periode: st.periode, kelas: st.kelas, mapel: st.mapel }; q[t.name] = t.value;   /* ganti kelas: mapel yang sedang dipilih tetap dipertahankan bila ada di kelas baru */
         if (t.name === 'periode') st.periode = t.value; Router.ke(id, q);
       });
     };
@@ -59,7 +59,7 @@ Router.daftar(id, {
       var ds = x.gabungan ? d0.daftar : [d0], p0 = ds[0], d = d0;
       if (x.gabungan) {                                            /* gabungkan semua kelas satu tingkat jadi satu tabel */
         d = { gabungan: true, daftar: ds, kelas: d0.kelas, periode: d0.periode, mapel: p0 ? p0.mapel : { kode: x.mapel, nama: (x.mapelL.filter(function (m) { return m.kode === x.mapel; })[0] || {}).nama || '', kkm: 75 }, bobot: p0 ? p0.bobot : { tugas: 25, uh: 25, uts: 25, uas: 25 },
-          bisaUbah: ds.some(function (z) { return z.bisaUbah; }), kunci: ds.length > 0 && ds.every(function (z) { return z.kunci; }), pengajar: [], alasan: ds.length && !ds.some(function (z) { return z.bisaUbah; }) ? 'Anda tidak mengampu mapel ini di kelas-kelas tersebut (hanya lihat).' : '', baris: [] };
+          bisaUbah: ds.some(function (z) { return z.bisaUbah; }), kunci: ds.length > 0 && ds.every(function (z) { return z.kunci; }), pengajar: [], alasan: ds.length && !ds.some(function (z) { return z.bisaUbah; }) ? (ds.every(function (z) { return z.kunci; }) ? 'Input nilai ' + (sts ? 'STS' : 'SAS') + ' seluruh kelas ini dikunci admin.' : 'Anda tidak mengampu mapel ini di kelas-kelas tersebut (hanya lihat).') : '', baris: [] };
       }
       ds.forEach(function (z) { z.baris.forEach(function (b) { b.kelas = z.kelas; b.dis = !z.bisaUbah; b.bobot = z.bobot; b.kunciT = z.sts.kunci.tugas; b.kunciU = z.sts.kunci.uh; b.stsT = z.sts.kolom.tugas; b.stsU = z.sts.kolom.uh; if (x.gabungan) d.baris.push(b); }); });
       var maxDari = function (f, min) { return Math.max.apply(null, [min].concat(ds.map(f))); };
@@ -82,7 +82,7 @@ Router.daftar(id, {
         var o = sts ? { tugas: pas(b.tugas, b.stsT), uh: pas(b.uh, b.stsU), uts: b.uts } : { tugas: b.tugas.slice(), uh: b.uh.slice(), uts: b.uts, uas: b.uas, manual: b.manual };
         draf[b.nisn] = o; asli[b.nisn] = sig(o);
       });
-      var lencana = !bisa ? (d.kunci ? '<span class="lencana abu">' + ikon('lock', 'k') + 'Dikunci</span>' : '<span class="lencana abu">' + ikon('visibility', 'k') + 'Hanya lihat</span>') : '<span class="lencana hijau">' + ikon('lock_open', 'k') + 'Terbuka</span>';
+      var lencana = !bisa ? (d.kunci ? '<span class="lencana abu">' + ikon('lock', 'k') + (sts ? 'STS' : 'SAS') + ' dikunci</span>' : '<span class="lencana abu">' + ikon('visibility', 'k') + 'Hanya lihat</span>') : '<span class="lencana hijau">' + ikon('lock_open', 'k') + 'Terbuka</span>';
       /* bobot (SAS): sama di semua kelas tampilan atau berbeda */
       var kunciB = function (b) { return [b.tugas, b.uh, b.uts, b.uas].join('|'); }, bobotSama = ds.every(function (z) { return kunciB(z.bobot) === kunciB(d.bobot); });
       var chip = function (l, v) { return '<span class="chip-bobot">' + l + ' <b>' + v + '</b></span>'; };

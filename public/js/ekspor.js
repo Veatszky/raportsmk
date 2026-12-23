@@ -447,7 +447,7 @@ var Ekspor = (function () {
       sekolah: kapital(k.sekolah), program: kelasX ? 'PROGRAM KEAHLIAN ' + kapital(kh.program || kons) : 'KONSENTRASI KEAHLIAN ' + kapital(kons), alamat: k.alamat || '',
       judul: [kapital(k.judul || 'HASIL EVALUASI BELAJAR'), /ganjil|genap/i.test(sub) ? kapital(sub) : kapital(sub + ' ' + d.periode.semester), 'TAHUN PELAJARAN ' + d.periode.tahun.replace('/', ' / ')],
       id: [['Nama', kapital(s.nama)], ['Kelas/Bidang Keahlian', t + (kh.bidang ? ' / ' + kh.bidang : '')], ['Nomor Induk Siswa', s.nis || '-'], ['Fase', d.fase], [kelasX ? 'Kompetensi Keahlian' : 'Konsentrasi Keahlian', kons || '-']],
-      kel: kel, hurufEkskul: huruf, ekskul: s.ekskul && s.ekskul.length ? s.ekskul.map(function (e) { return e.nama; }) : ['-'],
+      kel: kel, hurufEkskul: huruf, ekskul: s.ekskul && s.ekskul.length ? s.ekskul.map(function (e) { return [e.nama, e.ket || '-']; }) : [['-', '-']],
       absen: [['Sakit', ab(s.absen.sakit)], ['Ijin', ab(s.absen.izin)], ['Tanpa Keterangan', ab(s.absen.alpa)]],
       kota: k.kota || '', tgl: tanggal(k), wali: d.wali.nama || '', kepsek: k.kepsek || '', sekolahTtd: sekolahTtd(k),
       ku: K.ku, kt: K.kt, nv: K.ku + K.kt + 1, lblU: K.ku > 1 ? 'Nilai Ulangan' : 'Ulangan', lblT: K.kt > 1 ? 'Nilai Tugas' : 'Tugas'
@@ -462,7 +462,7 @@ var Ekspor = (function () {
       return '<tr class="g"><td>' + g.huruf + '</td><td colspan="' + (3 + nv) + '" class="l">' + e(g.judul) + '</td></tr>' + g.mapel.map(function (m) { return '<tr><td></td><td colspan="2" class="l">' + m.no + '. ' + e(m.nama) + '</td><td class="b">' + e(m.kkm) + '</td>' + m.v.map(function (v) { return '<td>' + e(v) + '</td>'; }).join('') + '</tr>'; }).join('');
     }).join('');
     var n = o.ekskul.length + 1;
-    isi += '<tr><td rowspan="' + n + '" class="b">' + o.hurufEkskul + '</td><td rowspan="' + n + '" class="b">Ekstrakurikuler</td><td colspan="' + (2 + nv) + '" class="l b">KEGIATAN</td></tr>' + o.ekskul.map(function (x) { return '<tr><td colspan="2" class="l">' + e(x) + '</td><td colspan="' + nv + '">-</td></tr>'; }).join('');
+    isi += '<tr><td rowspan="' + n + '" class="b">' + o.hurufEkskul + '</td><td rowspan="' + n + '" class="b">Ekstrakurikuler</td><td colspan="' + (2 + nv) + '" class="l b">KEGIATAN</td></tr>' + o.ekskul.map(function (x) { return '<tr><td colspan="2" class="l">' + e(x[0]) + '</td><td colspan="' + nv + '">' + e(x[1]) + '</td></tr>'; }).join('');
     isi += o.absen.map(function (a, i) { return '<tr>' + (i ? '' : '<td rowspan="3" colspan="2" class="b">Ketidakhadiran</td>') + '<td colspan="2" class="l">' + a[0] + '</td><td colspan="' + o.ku + '"></td><td>' + e(a[1]) + '</td><td colspan="' + o.kt + '"></td></tr>'; }).join('');
     var lv = Math.min(6.5, 40 / nv).toFixed(2), cols = '<col style="width:5.1%"><col style="width:23.4%"><col><col style="width:6.6%">';
     for (var j = 0; j < nv; j++) cols += '<col style="width:' + lv + '%">';
@@ -522,7 +522,7 @@ var Ekspor = (function () {
       });
       var re = 13, ne = o.ekskul.length + 1; pastikan(re * ne + 12.5 * 3);
       sel(xs[0], y, cw[0], re * ne, o.hurufEkskul); sel(xs[1], y, xBag - xs[1], re * ne, 'Ekstrakurikuler', { sz: 8 }); sel(xBag, y, R - xBag, re, 'KEGIATAN', { al: 'l', sz: 8 });
-      o.ekskul.forEach(function (x, i) { var yy = y + re * (i + 1); sel(xBag, yy, xs[3] - xBag, re, x, { al: 'l', tipis: true, sz: 8 }); sel(xs[3], yy, R - xs[3], re, '-', { tipis: true, sz: 8 }); });
+      o.ekskul.forEach(function (x, i) { var yy = y + re * (i + 1); sel(xBag, yy, xs[3] - xBag, re, x[0], { al: 'l', tipis: true, sz: 8 }); sel(xs[3], yy, R - xs[3], re, x[1], { tipis: true, sz: 8 }); });
       y += re * ne;
       var ra = 12.5; sel(L, y, xBag - L, ra * 3, 'Ketidakhadiran', { sz: 8.5 });
       o.absen.forEach(function (a, i) { var yy = y + ra * i; sel(xBag, yy, xs[3] - xBag, ra, a[0], { al: 'l', tipis: true, sz: 8 }); sel(xs[3], yy, vw * ku, ra, ''); sel(xs[3 + ku], yy, vw, ra, a[1], { tipis: true, sz: 8 }); sel(xs[4 + ku], yy, R - xs[4 + ku], ra, ''); });
@@ -562,7 +562,7 @@ var Ekspor = (function () {
       });
       var ne = o.ekskul.length + 1;
       ws.kotak(r, 0, r + ne - 1, 0, o.hurufEkskul, cb); ws.kotak(r, 1, r + ne - 1, 1, 'Ekstrakurikuler', cb); ws.kotak(r, 2, r, Z, 'KEGIATAN', lb); r++;
-      o.ekskul.forEach(function (x) { ws.kotak(r, 2, r, 3, x, l); ws.kotak(r, 4, r, Z, '-', c); r++; });
+      o.ekskul.forEach(function (x) { ws.kotak(r, 2, r, 3, x[0], l); ws.kotak(r, 4, r, Z, x[1], c); r++; });
       ws.kotak(r, 0, r + 2, 1, 'Ketidakhadiran', cb);
       o.absen.forEach(function (a) { ws.kotak(r, 2, r, 3, a[0], l); kk(r, 4, r, 3 + ku, '', c); ws.set(r, 4 + ku, a[1] === '-' ? '-' : Number(a[1]), c); kk(r, 5 + ku, r, Z, '', c); r++; });
       r++; var kn = { sz: 10 }, kb = { sz: 10, b: true };
@@ -639,16 +639,18 @@ var Ekspor = (function () {
   function legerXLSX(d, set) { return buatXLSX((d.gabungan ? d.daftar : [d]).map(function (x) { return legerLembar(x, set); })); }
   function peringkatXLSX(d, set) {
     var ws = new Lembar('Peringkat ' + d.kelas); ws.lebar = [10, 16, 34, 12, 12, 22];
-    var r = kepalaLaporan(ws, (d.gabungan ? 'PERINGKAT ' + d.kelas.toUpperCase() : 'PERINGKAT KELAS ' + d.kelas), [set.NAMA_SEKOLAH, 'Tahun Pelajaran ' + d.periode.tahun + ' · Semester ' + d.semester + ' (' + d.periode.semester + ') · Peringkat sama = rata-rata seri'], 6);
+    var jd = d.sts ? 'PERINGKAT STS ' : 'PERINGKAT ';
+    var r = kepalaLaporan(ws, (d.gabungan ? jd + d.kelas.toUpperCase() : jd + 'KELAS ' + d.kelas), [set.NAMA_SEKOLAH, 'Tahun Pelajaran ' + d.periode.tahun + ' · Semester ' + d.semester + ' (' + d.periode.semester + ') · ' + (d.sts ? 'Dasar: rata-rata UH, Tugas, dan STS per mapel · ' : '') + 'Peringkat sama = rata-rata seri'], 6);
     var kp = { garis: true, b: true, al: 'c', isi: 'EAF1FF' }; ['Peringkat', 'NISN', 'Nama Siswa', 'Jumlah', 'Rata-rata', d.gabungan ? 'Kelas / Keterangan' : 'Keterangan'].forEach(function (t, i) { ws.set(r, i, t, kp); }); r++; ws.beku = [r, 0];
-    d.baris.filter(function (b) { return b.peringkat; }).sort(function (a, b) { return a.peringkat - b.peringkat || a.nama.localeCompare(b.nama); }).forEach(function (b) { ws.set(r, 0, b.peringkat, { garis: true, al: 'c', b: b.peringkat <= 3 }); ws.set(r, 1, String(b.nisn), { garis: true }); ws.set(r, 2, b.nama, { garis: true }); ws.set(r, 3, b.jumlah, { garis: true, al: 'c' }); ws.set(r, 4, b.rata, { garis: true, al: 'c', num: '0.00', b: true }); ws.set(r, 5, (d.gabungan ? b.kelas + (b.lengkap ? '' : ' · ') : '') + (b.lengkap ? '' : 'Nilai belum lengkap'), { garis: true, sz: 9, warna: b.lengkap ? '000000' : 'B45309' }); r++; });
+    d.baris.filter(function (b) { return b.peringkat; }).sort(function (a, b) { return a.peringkat - b.peringkat || a.nama.localeCompare(b.nama); }).forEach(function (b) { ws.set(r, 0, b.peringkat, { garis: true, al: 'c', b: b.peringkat <= 3 }); ws.set(r, 1, String(b.nisn), { garis: true }); ws.set(r, 2, b.nama, { garis: true }); ws.set(r, 3, b.jumlah, { garis: true, al: 'c' }); ws.set(r, 4, b.rata, { garis: true, al: 'c', num: '0.00', b: true }); ws.set(r, 5, (d.gabungan ? b.kelas + (b.lengkap ? '' : ' · ') : '') + (b.lengkap ? '' : d.sts ? 'STS belum lengkap' : 'Nilai belum lengkap'), { garis: true, sz: 9, warna: b.lengkap ? '000000' : 'B45309' }); r++; });
     return buatXLSX([ws]);
   }
   function absensiXLSX(d, set) {
-    var ws = new Lembar('Absensi ' + d.kelas); ws.lebar = [6, 14, 16, 34, 9, 9, 13, 9];
-    var r = kepalaLaporan(ws, (d.sts ? 'REKAP KETIDAKHADIRAN STS · ' : 'REKAP KETIDAKHADIRAN · ') + d.kelas, [set.NAMA_SEKOLAH, 'Tahun Pelajaran ' + d.periode.tahun + ' · Semester ' + d.periode.semester + ' · Hari efektif ' + ((d.sts ? set.HARI_EFEKTIF_STS : set.HARI_EFEKTIF) || '-')], 8);
-    var kp = { garis: true, b: true, al: 'c', isi: 'EAF1FF', wrap: true }; ['No', 'NIS', 'NISN', 'Nama Siswa', 'Sakit', 'Izin', 'Tanpa Ket.', 'Total'].forEach(function (t, i) { ws.set(r, i, t, kp); }); r++;
-    var c = { garis: true, al: 'c' }; d.baris.forEach(function (b) { var s = b.sakit || 0, i = b.izin || 0, a = b.alpa || 0; ws.set(r, 0, b.no, c); ws.set(r, 1, String(b.nis), { garis: true }); ws.set(r, 2, String(b.nisn), { garis: true }); ws.set(r, 3, b.nama, { garis: true }); ws.set(r, 4, s, c); ws.set(r, 5, i, c); ws.set(r, 6, a, a >= 3 ? { garis: true, al: 'c', warna: 'DC2626', b: true } : c); ws.set(r, 7, s + i + a, { garis: true, al: 'c', b: true }); r++; });
+    var ek = !!d.sts, ws = new Lembar('Absensi ' + d.kelas); ws.lebar = [6, 14, 16, 34, 9, 9, 13, 9].concat(ek ? [40] : []);
+    var r = kepalaLaporan(ws, (d.sts ? 'REKAP KEHADIRAN & EKSKUL STS · ' : 'REKAP KETIDAKHADIRAN · ') + d.kelas, [set.NAMA_SEKOLAH, 'Tahun Pelajaran ' + d.periode.tahun + ' · Semester ' + d.periode.semester + ' · Hari efektif ' + ((d.sts ? set.HARI_EFEKTIF_STS : set.HARI_EFEKTIF) || '-')], ek ? 9 : 8);
+    var kp = { garis: true, b: true, al: 'c', isi: 'EAF1FF', wrap: true }; ['No', 'NIS', 'NISN', 'Nama Siswa', 'Sakit', 'Izin', 'Tanpa Ket.', 'Total'].concat(ek ? ['Ekstrakurikuler'] : []).forEach(function (t, i) { ws.set(r, i, t, kp); }); r++;
+    var c = { garis: true, al: 'c' }; d.baris.forEach(function (b) { var s = b.sakit || 0, i = b.izin || 0, a = b.alpa || 0; ws.set(r, 0, b.no, c); ws.set(r, 1, String(b.nis), { garis: true }); ws.set(r, 2, String(b.nisn), { garis: true }); ws.set(r, 3, b.nama, { garis: true }); ws.set(r, 4, s, c); ws.set(r, 5, i, c); ws.set(r, 6, a, a >= 3 ? { garis: true, al: 'c', warna: 'DC2626', b: true } : c); ws.set(r, 7, s + i + a, { garis: true, al: 'c', b: true });
+      if (ek) ws.set(r, 8, (b.ekskul || []).map(function (x) { return x.nama + (x.ket ? ' (' + x.ket + ')' : ''); }).join(', ') || '-', { garis: true, wrap: true }); r++; });
     return buatXLSX([ws]);
   }
   function siswaXLSX(list) {

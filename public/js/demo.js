@@ -20,7 +20,7 @@ var Demo = (function () {
     insert: function (t, rows) { var T = tabel(t); rows.forEach(function (r) { var o = {}; T.head.forEach(function (h) { o[h] = r[h] === undefined ? '' : r[h]; }); T.rows.push(o); }); },
     update: function (t, id, patch) { var r = DB.get(t, id); if (!r) throw new Error('Baris ' + id + ' tidak ada di ' + t); Object.keys(patch).forEach(function (k) { if (tabel(t).head.indexOf(k) >= 0) r[k] = patch[k]; }); },
     hapus: function (t, id) { var r = DB.get(t, id); if (r) { Object.keys(r).forEach(function (k) { r[k] = ''; }); r.__kosong = true; } },
-    pastikan: function (t, head) { if (!st.db[t]) st.db[t] = { head: head.slice(), rows: [] }; }
+    pastikan: function (t, head) { if (!st.db[t]) st.db[t] = { head: head.slice(), rows: [] }; else head.forEach(function (h) { if (st.db[t].head.indexOf(h) < 0) st.db[t].head.push(h); }); }
   };
   function pasangEnv() {
     CC.env = {

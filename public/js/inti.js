@@ -5,7 +5,7 @@
    Pola: gas-scale-turbo2. Halaman TIDAK pernah memanggil fetch langsung.
    ===================================================================== */
 var CFG = window.CONFIG || {};
-var VERSI = '1.11.0';
+var VERSI = '1.12.0';
 var DEMO = CFG.USE_MOCK === true || /[?&]demo=1/.test(location.search) || !/^https?:\/\/\S+$/.test(CFG.GAS_API_URL || '') || /TEMPEL/.test(CFG.GAS_API_URL || '');
 
 /* ---------- utilitas */
@@ -403,6 +403,12 @@ function tampilGalat(el, fields) {
 }
 function simpanForm(el, fn) { return fn().catch(function (er) { if (er.fields) tampilGalat(el, er.fields); throw er; }); }
 /* Pratinjau raport di layar sempit (HP/tablet): lembar tetap selebar A4 lalu diperkecil agar utuh, tidak terpotong dan tata letaknya sama dengan hasil cetak. */
+/* Lencana kunci input nilai per kelas: STS dan SAS dikunci terpisah oleh admin. ringkas = hanya tampil bila ada yang dikunci. */
+function lencanaKunci(k, ringkas) {
+  var t = function (j, kunci) { return '<span class="lencana ' + (kunci ? 'abu' : 'hijau') + '">' + ikon(kunci ? 'lock' : 'lock_open', 'k') + j + (kunci ? ' dikunci' : ' terbuka') + '</span>'; };
+  if (ringkas) return k.kunci && k.kunciSts ? '<span class="lencana abu">' + ikon('lock', 'k') + 'Dikunci</span>' : k.kunciSts ? '<span class="lencana abu">' + ikon('lock', 'k') + 'STS dikunci</span>' : k.kunci ? '<span class="lencana abu">' + ikon('lock', 'k') + 'SAS dikunci</span>' : '';
+  return '<span class="kunci-lencana">' + t('STS', k.kunciSts) + t('SAS', k.kunci) + '</span>';
+}
 function pasKertas(root) {
   (root || document).querySelectorAll('.lembar-wadah > .kertas.rp').forEach(function (k) {
     var w = k.parentElement, cs = getComputedStyle(w), lebar = w.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), z = Math.min(1, lebar / 796); if (lebar < 100) return;
@@ -481,7 +487,7 @@ var KartuHp = {
 };
 
 var Shell = {
-  GRUP: { dashboard: 'Utama', 'sts-nilai': 'STS / UTS', 'sts-absensi': 'STS / UTS', 'sts-leger': 'STS / UTS', 'sts-raport': 'STS / UTS', nilai: 'SAS / UAS', capaian: 'SAS / UAS', absensi: 'SAS / UAS', leger: 'SAS / UAS', peringkat: 'SAS / UAS', raport: 'SAS / UAS', sampul: 'SAS / UAS', siswa: 'Administrasi', kurikulum: 'Administrasi', pengaturan: 'Administrasi' },
+  GRUP: { dashboard: 'Utama', 'sts-nilai': 'STS / UTS', 'sts-absensi': 'STS / UTS', 'sts-leger': 'STS / UTS', 'sts-peringkat': 'STS / UTS', 'sts-raport': 'STS / UTS', nilai: 'SAS / UAS', capaian: 'SAS / UAS', absensi: 'SAS / UAS', leger: 'SAS / UAS', peringkat: 'SAS / UAS', raport: 'SAS / UAS', sampul: 'SAS / UAS', siswa: 'Administrasi', kurikulum: 'Administrasi', pengaturan: 'Administrasi' },
   pasang: function () {
     var b = App.boot, s = b.set, me = b.me;
     isiBody('<div id="muat"></div><div class="app">' +
@@ -510,7 +516,7 @@ var Shell = {
     $('#navUtama').innerHTML = h;
     var ada = b.menu.map(function (m) { return m.id; }), prioritas = ['sts-nilai', 'nilai', 'sts-raport', 'raport', 'capaian', 'sts-absensi', 'absensi', 'siswa', 'kurikulum', 'pengaturan'];
     var utama = ['dashboard'].concat(prioritas.filter(function (id) { return ada.indexOf(id) >= 0; }).slice(0, 3));
-    var label = { dashboard: 'Dashboard', 'sts-nilai': 'Nilai STS', 'sts-absensi': 'Hadir STS', 'sts-leger': 'Leger STS', 'sts-raport': 'Raport STS', nilai: 'Nilai SAS', capaian: 'Capaian', absensi: 'Hadir SAS', leger: 'Leger', peringkat: 'Peringkat', raport: 'Raport SAS', sampul: 'Cover', siswa: 'Siswa', kurikulum: 'Kurikulum', pengaturan: 'Atur' };
+    var label = { dashboard: 'Dashboard', 'sts-nilai': 'Nilai STS', 'sts-absensi': 'Hadir STS', 'sts-leger': 'Leger STS', 'sts-peringkat': 'Rank STS', 'sts-raport': 'Raport STS', nilai: 'Nilai SAS', capaian: 'Capaian', absensi: 'Hadir SAS', leger: 'Leger', peringkat: 'Rank SAS', raport: 'Raport SAS', sampul: 'Cover', siswa: 'Siswa', kurikulum: 'Kurikulum', pengaturan: 'Atur' };
     $('#navBawah').innerHTML = utama.map(function (id) { var m = b.menu.filter(function (x) { return x.id === id; })[0]; return '<a href="#/' + id + '" data-menu="' + id + '" title="' + esc(m.judul || m.label) + '">' + ikon(m.ikon) + '<span>' + (label[id] || m.label) + '</span></a>'; }).join('') + '<button id="btnLainnya">' + ikon('more_horiz') + '<span>Lainnya</span></button>';
     $('#btnLainnya').onclick = function () { Shell.laci(); };
     if (this._aktif) this.aktifkan(this._aktif);
