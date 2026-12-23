@@ -5,7 +5,7 @@
    Pola: gas-scale-turbo2. Halaman TIDAK pernah memanggil fetch langsung.
    ===================================================================== */
 var CFG = window.CONFIG || {};
-var VERSI = '1.13.0';
+var VERSI = '1.14.0';
 var DEMO = CFG.USE_MOCK === true || /[?&]demo=1/.test(location.search) || !/^https?:\/\/\S+$/.test(CFG.GAS_API_URL || '') || /TEMPEL/.test(CFG.GAS_API_URL || '');
 
 /* ---------- utilitas */
@@ -415,6 +415,10 @@ function lencanaKunci(k, ringkas) {
 function raportMapel(m) { var r = String((m && m.raport) || '').toUpperCase(); return r === 'STS' || r === 'SAS' ? r : ''; }
 function cocokRaport(m, jenis) { var r = raportMapel(m); return jenis === 'sts' ? r !== 'SAS' : jenis === 'sas' ? r !== 'STS' : true; }
 function lencanaRaport(m, semua) { var r = raportMapel(m); return r === 'STS' ? '<span class="lencana">STS saja</span>' : r === 'SAS' ? '<span class="lencana oranye">SAS saja</span>' : semua ? '<span class="lencana abu">STS &amp; SAS</span>' : ''; }
+/* Mapel induk SAS yang Tugas, UH, dan STS-nya rata-rata sub mapel STS (sama dengan CC.indukRangkum di server). */
+function normTeks(v) { return String(v == null ? '' : v).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+function indukDariNama(m) { var n = normTeks(m && m.nama), s = normTeks(m && m.singkat); return n.indexOf('dasardasar') === 0 || s === 'ddpk' ? 'Dasar-dasar Program Keahlian' : n.indexOf('konsentrasikeahlian') === 0 || s === 'kk' ? 'Konsentrasi Keahlian' : ''; }
+function indukRangkum(m) { return raportMapel(m) !== 'SAS' ? '' : String(m.induk || '').replace(/\s+/g, ' ').trim() || indukDariNama(m); }
 /* Opsi mapel untuk select. Di STS, sub-mapel dikelompokkan di bawah judul induknya (optgroup) agar mudah dicari. */
 function opsiMapel(daftar, nilai, sts) {
   var html = '', grup = null, urut = daftar;

@@ -715,3 +715,24 @@ select optgroup { font-weight: 700; font-style: normal; }
   .fs-daftar li.fs-sub { padding-left: 12px; }
 }
 .leger-sub { display: block; font-size: 10.5px; font-weight: 600; opacity: .75; line-height: 1.1; }
+
+/* ===== v1.14: mapel induk SAS = rata-rata sub mapel STS ===== */
+.catatan.rangkum > span { min-width: 0; }
+.sumber-rk { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip-rk { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 14px; background: rgba(255,255,255,.7); border: 1px solid rgba(30,58,138,.18); font-size: 12px; line-height: 18px; color: inherit; max-width: 100%; overflow-wrap: anywhere; }
+.chip-rk > span { min-width: 0; }
+.chip-rk b { font-weight: 700; flex: none; white-space: nowrap; margin-left: 2px; }
+.chip-rk .ik { width: 13px; height: 13px; flex: none; color: var(--hijau); margin: 0; }
+.chip-rk.penuh { border-color: rgba(5,150,105,.35); }
+.induk-mapel.rangkum { color: var(--oranye-tua); }
+.fs-rk { margin: 0 14px 12px; padding: 10px 12px; border-radius: 10px; background: var(--oranye-muda); display: grid; gap: 8px; font-size: 13px; }
+.fs-rk-j { display: flex; align-items: center; gap: 6px; font-size: 12.5px; text-transform: uppercase; letter-spacing: .02em; color: var(--oranye-tua); }
+.fs-rk-j .ik { width: 14px; height: 14px; }
+.fs-rk-b { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0; }
+.fs-rk-b > span:first-child { min-width: 0; overflow-wrap: anywhere; line-height: 19px; }
+.fs-rk-b .lencana { flex: none; }
+[data-tema="gelap"] .chip-rk { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); }
+@media (max-width: 767px) {
+  .fs-rk { margin: 0 12px 10px; }
+  .fs-rk-b { flex-direction: column; gap: 6px; }
+}
