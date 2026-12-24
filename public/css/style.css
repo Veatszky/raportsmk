@@ -745,3 +745,55 @@ select optgroup { font-weight: 700; font-style: normal; }
 .ket-progres { display: block; margin-top: 6px; font-size: 12px; color: var(--oranye-tua); }
 .tautan-sts { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: inherit; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
 .tautan-sts .ik { width: 14px; height: 14px; margin: 0; }
+
+/* v1.16 · Format STS bisa diedit: tambah kelas/jurusan, ubah susunan per kelas */
+.modal.fs-modal { width: min(1080px, 100%); }
+.fs-isi { transition: opacity .15s; }
+.fs-isi.sibuk { opacity: .55; pointer-events: none; }
+.fs-kepala { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-top: 8px; }
+.fs-kepala .fs-h { margin: 0; }
+.fs-alat { display: flex; gap: 8px; flex-wrap: wrap; }
+.pil.fs-kotor { background: var(--oranye-muda); color: var(--oranye-tua); }
+.fs-ket { display: block; font-size: 12px; color: var(--teks-2); line-height: 17px; margin-top: 2px; }
+.fs-grup-aksi { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 14px 12px; }
+.fs-cat { display: flex; gap: 6px; align-items: flex-start; margin: 0 14px 10px; font-size: 12.5px; line-height: 18px; color: var(--oranye-tua); }
+.fs-cat .ik { margin-top: 1px; }
+.fs-tanpa > div { display: grid; gap: 6px; min-width: 0; flex: 1; }
+.fs-tanpa-d { display: grid; gap: 0; }
+.fs-tanpa-b { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; padding: 7px 0; border-top: 1px dashed rgba(180, 83, 9, .3); }
+.fs-tanpa-b > span { min-width: 0; overflow-wrap: anywhere; }
+.fs-tanpa-b small { opacity: .8; }
+.fs-tambah { border: 1px solid var(--biru-garis); background: var(--biru-50); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; }
+.fs-tambah-isi, .fs-ed-atas { display: flex; flex-wrap: wrap; gap: 10px; }
+.fs-tambah label, .fs-ed-atas label { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--teks-2); flex: 1 1 170px; min-width: 0; }
+.fs-tambah .input, .fs-ed-atas .input { height: 38px; font-size: 13.5px; }
+.fs-tambah-aksi { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.fs-grup.fs-ed-grup { border-color: var(--biru-garis); box-shadow: 0 0 0 3px var(--biru-muda); }
+.fs-ed { padding: 2px 14px 14px; display: grid; gap: 10px; }
+.fs-ed .fs-p { margin: 0; }
+.fs-ed-kepala, .fs-ed-baris { display: grid; grid-template-columns: 24px minmax(0, 1.6fr) 116px minmax(0, 1.2fr) 108px 100px 102px; gap: 6px; align-items: center; }
+.fs-ed-kepala { font-size: 11px; font-weight: 700; color: var(--teks-2); text-transform: uppercase; letter-spacing: .03em; }
+.fs-ed-daftar { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.fs-ed-baris label { display: block; min-width: 0; margin: 0; }
+.fs-ed-baris .input { height: 36px; font-size: 13.5px; padding: 0 9px; }
+.e-cap { display: none; }
+.e-no { font-weight: 700; color: var(--teks-2); text-align: center; font-size: 12.5px; }
+.e-tb { display: flex; justify-content: flex-end; gap: 1px; }
+.e-tb .btn-ikon { width: 32px; height: 32px; }
+.e-tb [data-ed="naik"] .ik { transform: rotate(180deg); }
+.e-tb [data-ed="hapus"]:hover { color: var(--merah); }
+.fs-ed-bawah { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fs-ed-bawah .isi { flex: 1; }
+@media (max-width: 760px) {
+  .fs-kepala .fs-alat { width: 100%; } .fs-kepala .fs-alat .btn { flex: 1 1 auto; }
+  .fs-grup-aksi { padding: 0 12px 10px; } .fs-grup-aksi .btn { flex: 1 1 auto; }
+  .fs-cat { margin: 0 12px 10px; }
+  .fs-tanpa-b .btn { width: 100%; }
+  .fs-ed { padding: 2px 10px 12px; }
+  .fs-ed-kepala { display: none; }
+  .fs-ed-baris { grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "no nama nama" ". kel rap" ". ind ind" ". kode tb"; padding: 10px 10px 4px 6px; border: 1px solid var(--garis); border-radius: 10px; background: var(--lembut); gap: 8px; }
+  .e-no { grid-area: no; align-self: start; padding-top: 25px; } .e-nama { grid-area: nama; } .e-kel { grid-area: kel; } .e-rap { grid-area: rap; } .e-ind { grid-area: ind; } .e-kode { grid-area: kode; } .e-tb { grid-area: tb; align-self: end; padding-bottom: 2px; }
+  .e-cap { display: block; font-size: 11.5px; font-weight: 600; color: var(--teks-2); margin-bottom: 3px; }
+  .fs-ed-bawah .isi { display: none; } .fs-ed-bawah .btn { flex: 1 1 auto; }
+  .fs-tambah-aksi .btn { flex: 1 1 auto; }
+}
