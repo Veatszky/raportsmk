@@ -879,3 +879,23 @@ table.data.ab-matriks .ab-sisa { width: 100%; padding: 0; }
 }
 @media (max-width: 400px) { .ab-baris { grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; } .ab-pilih { gap: 3px; } .ab-pilih button { width: 35px; } .ab-filter .ab-sem button { padding: 0 6px; font-size: 13px; } }
 @media (max-width: 340px) { .ab-baris { grid-template-columns: 20px minmax(0, 1fr); } .ab-pilih { grid-column: 2; } }
+/* v1.17.1 · Data Siswa: rincian siswa aktif per tingkat & jurusan */
+.sw-ringkas { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-bottom: 20px; align-items: start; }
+.sw-kartu { padding: 18px 20px; display: flex; flex-direction: column; }
+.sw-kepala { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 0; background: none; padding: 0; color: inherit; font: inherit; }
+button.sw-kepala { cursor: pointer; border-radius: 10px; } button.sw-kepala:disabled { cursor: default; }
+button.sw-kepala:not(:disabled):hover .sw-judul { color: var(--biru); } button.sw-kepala > .ik { margin-left: auto; color: var(--teks-3); }
+.sw-kepala .ik-wadah { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
+.sw-kepala > div { min-width: 0; } .sw-kepala small { display: block; color: var(--teks-2); font-size: 12.5px; }
+.sw-kepala b { display: block; font-size: 20px; line-height: 26px; font-weight: 700; } .sw-kepala b span { font-size: 13px; font-weight: 600; color: var(--teks-2); }
+.sw-total .sw-kepala b { font-size: 24px; line-height: 30px; }
+.sw-daftar { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 2px; }
+.sw-daftar li { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 7px 0; border-top: 1px dashed var(--garis); font-size: 13.5px; }
+.sw-daftar li:first-child { border-top: 0; }
+.sw-daftar li > b { font-variant-numeric: tabular-nums; font-size: 15px; }
+.sw-nm { display: flex; align-items: flex-start; gap: 8px; min-width: 0; } .sw-nm small { display: block; color: var(--teks-2); font-size: 11.5px; line-height: 16px; }
+.sw-titik { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; margin-top: 6px; }
+.sw-titik.t-biru { background: var(--biru); } .sw-titik.t-ungu { background: var(--ungu); } .sw-titik.t-hijau { background: var(--hijau); } .sw-titik.t-oranye { background: var(--oranye); } .sw-titik.t-merah { background: var(--merah); }
+.sw-jumlah { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 9px 12px; border-radius: 10px; background: var(--lembut); font-size: 13.5px; font-weight: 600; }
+.sw-jumlah b { font-variant-numeric: tabular-nums; }
+@media (max-width: 767px) { .sw-ringkas { grid-template-columns: 1fr; gap: 12px; } .sw-kartu { padding: 14px 16px; } .sw-daftar { margin-top: 10px; } }

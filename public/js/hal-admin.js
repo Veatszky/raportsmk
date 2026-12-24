@@ -78,6 +78,28 @@ function Masal(ctx, o) {                       // o: {tabel, set, ids(): semua i
 }
 
 /* ---------- DATA SISWA */
+/* Ringkasan siswa aktif: total + rincian per tingkat (X, XI, XII) dan jurusan. Jurusan/tingkat tanpa siswa tidak ditampilkan. */
+function ringkasSiswa(aktif, perJ) {
+  var TK = ['X', 'XI', 'XII'], ANGKA = { X: '10', XI: '11', XII: '12' }, perT = {}, WARNA = ['biru', 'ungu', 'hijau', 'oranye', 'merah'], warna = {};
+  var kodeJ = Object.keys(perJ).sort(), namaJ = function (j) { return (App.boot.jurusan || {})[j] || j || 'Tanpa jurusan'; };
+  kodeJ.forEach(function (j, i) { warna[j] = WARNA[i % WARNA.length]; });
+  aktif.forEach(function (s) {
+    var t = tingkatDariNama(s.kelas) || '?', o = perT[t] = perT[t] || { n: 0, j: {}, k: {} }, oj = o.j[s.jurusan] = o.j[s.jurusan] || { n: 0, k: {} };
+    o.n++; oj.n++; oj.k[s.kelas] = (oj.k[s.kelas] || 0) + 1; o.k[s.kelas] = 1;
+  });
+  var urutK = function (a, b) { return String(a).localeCompare(String(b), 'id', { numeric: true }); };
+  var total = '<div class="kartu sw-kartu sw-total"><div class="sw-kepala"><span class="ik-wadah w-biru">' + ikon('group') + '</span><div><small>Seluruh siswa aktif</small><b>' + aktif.length + ' <span>siswa</span></b></div></div>' +
+    (kodeJ.length ? '<ul class="sw-daftar">' + kodeJ.map(function (j) { return '<li><span class="sw-nm"><i class="sw-titik t-' + warna[j] + '"></i>' + esc(namaJ(j)) + '</span><b>' + perJ[j] + '</b></li>'; }).join('') + '</ul>' : '<p class="redup" style="margin:12px 0 0">Belum ada siswa aktif.</p>') + '</div>';
+  var tingkat = TK.concat(perT['?'] ? ['?'] : []).filter(function (t) { return perT[t] && perT[t].n; }).map(function (t) {
+    var o = perT[t], js = Object.keys(o.j).sort(), nR = Object.keys(o.k).length, judul = t === '?' ? 'Kelas lainnya' : 'Kelas ' + t;
+    return '<div class="kartu sw-kartu"><button type="button" class="sw-kepala" data-aksi="swTingkat" data-t="' + t + '"' + (t === '?' ? ' disabled' : '') + ' title="Tampilkan siswa ' + esc(judul) + ' di tabel"><span class="ik-wadah w-ungu">' + ikon('school') + '</span><div><small>' + (t === '?' ? 'Tingkat tidak dikenali' : 'Tingkat ' + ANGKA[t]) + ' · ' + nR + ' rombel</small><b class="sw-judul">' + judul + '</b></div>' + (t === '?' ? '' : ikon('chevron_right', 'k')) + '</button>' +
+      '<ul class="sw-daftar">' + js.map(function (j) {
+        var oj = o.j[j], kl = Object.keys(oj.k).sort(urutK);
+        return '<li><span class="sw-nm"><i class="sw-titik t-' + (warna[j] || 'biru') + '"></i><span>' + esc(namaJ(j)) + (kl.length > 1 ? '<small>' + kl.map(function (k) { return esc(k) + ': ' + oj.k[k]; }).join(' · ') + '</small>' : '') + '</span></span><b>' + oj.n + '</b></li>';
+      }).join('') + '</ul><div class="sw-jumlah"><span>Total ' + esc(judul.replace('Kelas ', 'kelas ')) + '</span><b>' + o.n + ' siswa</b></div></div>';
+  }).join('');
+  return '<div class="sw-ringkas">' + total + tingkat + '</div>';
+}
 Router.daftar('siswa', {
   judul: 'Data Siswa', kerangka: 'tabel',
   muat: function () { return [['siswa.daftar', {}]]; },
@@ -98,8 +120,7 @@ Router.daftar('siswa', {
         $('#kakiSiswa', ctx.el).innerHTML = '<span>Menampilkan ' + (f.length ? ((hal - 1) * PER + 1) + '–' + Math.min(hal * PER, f.length) : 0) + ' dari ' + f.length + ' siswa</span><div class="paginasi"><button class="btn kecil" data-aksi="hal" data-d="-1"' + (hal <= 1 ? ' disabled' : '') + '>Sebelumnya</button><button class="btn kecil" data-aksi="hal" data-d="1"' + (hal * PER >= f.length ? ' disabled' : '') + '>Berikutnya</button></div>';
       };
       ctx.el.innerHTML = judulHal('Data Siswa', 'Data induk siswa aktif per kelas dan jurusan. NIS wajib dan unik, NISN opsional.', '<button class="btn" data-aksi="impor">' + ikon('upload_file', 'k') + ' Impor Excel</button><button class="btn excel" data-aksi="excel">' + ikon('download', 'k') + ' Unduh Excel</button><button class="btn utama" data-aksi="tambah">' + ikon('person_add', 'k') + ' Tambah Siswa</button>', { eyebrow: 'Administrasi' }) +
-        '<div class="grid hp2" style="margin-bottom:20px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))"><div class="kartu stat-h"><div class="ik-wadah w-biru" style="width:48px;height:48px;border-radius:12px;display:grid;place-items:center">' + ikon('group') + '</div><div><div class="redup" style="font-size:13px">Siswa Aktif</div><div class="nilai" style="font-weight:700">' + aktif.length + '</div></div></div>' +
-        Object.keys(perJ).sort().map(function (j, i) { return '<div class="kartu stat-h"><div class="ik-wadah ' + ['w-ungu', 'w-hijau', 'w-oranye', 'w-biru'][i % 4] + '" style="width:48px;height:48px;border-radius:12px;display:grid;place-items:center">' + ikon('school') + '</div><div><div class="redup" style="font-size:13px">' + esc((App.boot.jurusan[j] || j)) + '</div><div class="nilai" style="font-weight:700">' + perJ[j] + '</div></div></div>'; }).join('') + '</div>' +
+        ringkasSiswa(aktif, perJ) +
         (d.yatim && d.yatim.length ? d.yatim.map(function (y) { return '<div class="catatan oranye" style="margin-bottom:12px;align-items:center;flex-wrap:wrap;gap:10px">' + ikon('warning') + '<span style="flex:1;min-width:220px"><b>' + y.jumlah + ' siswa</b> tercatat di kelas <b>' + esc(y.kelas) + '</b> yang namanya sudah tidak ada (kelas diganti nama). Pindahkan ke kelas yang benar:</span><select class="input" data-yatim-ke style="width:auto">' + Pilih.opsi(kelasL, '') + '</select><button class="btn kecil utama" data-aksi="pindahYatim" data-dari="' + esc(y.kelas) + '">Pindahkan</button></div>'; }).join('') : '') +
         '<div class="kartu" style="margin-bottom:20px;padding:18px 20px"><div class="filter" style="grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr))"><div class="input-ikon">' + ikon('search') + '<input class="input" id="cariSiswa" placeholder="Cari nama, NIS, atau NISN…" value="' + esc(st.cari || '') + '"></div><select class="input" id="fTahun" title="Tahun pelajaran"><option value="">Semua tahun pelajaran</option>' + Pilih.opsi(tahunL.map(function (t) { return { v: t, l: 'Tahun ' + t + (t === tahunAktif ? ' (aktif)' : '') }; }), st.tahun) + '</select><select class="input" id="fKelas"><option value="">Semua kelas</option>' + Pilih.opsi([{ v: '*X', l: 'Seluruh kelas 10 (X)' }, { v: '*XI', l: 'Seluruh kelas 11 (XI)' }, { v: '*XII', l: 'Seluruh kelas 12 (XII)' }].concat(kelasL.map(function (n) { return { v: n, l: n }; })), st.kelas) + '</select><select class="input" id="fStatus"><option value="">Semua status</option>' + Pilih.opsi(STATUS_SISWA, st.status) + '</select></div></div>' +
         '<div class="kartu rapat"><div class="tabel-wadah"><table class="data kartu-hp"><thead><tr><th>NIS</th><th>NISN</th><th><button type="button" class="urut-kol" data-aksi="urutNama" title="Klik untuk mengurutkan: A–Z, Z–A, urutan kelas">Nama Siswa' + (st.urut === 'az' ? ' ▲' : st.urut === 'za' ? ' ▼' : '') + '</button></th><th class="tengah">L/P</th><th>Kelas</th><th>Tahun</th><th>Jurusan</th><th>Status</th><th class="kanan">Aksi</th></tr></thead><tbody id="tbSiswa"></tbody></table></div><div class="kaki-tabel" id="kakiSiswa"></div></div>';
@@ -113,6 +134,7 @@ Router.daftar('siswa', {
       ctx.aksi('urutNama', function () { st.urut = !st.urut ? 'az' : st.urut === 'az' ? 'za' : ''; Router.tampilkan({ diam: true }); });
       ctx.on('change', '#fTahun', function (e, t) { st.tahun = t.value; st.hal = 1; gambar(); });
       ctx.on('change', '#fKelas', function (e, t) { st.kelas = t.value; st.hal = 1; gambar(); });
+      ctx.aksi('swTingkat', function (e, t) { st.kelas = '*' + t.dataset.t; st.hal = 1; var f = $('#fKelas', ctx.el); if (f) f.value = st.kelas; gambar(); var tb = $('#tbSiswa', ctx.el); if (tb) tb.closest('.kartu').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
       ctx.on('change', '#fStatus', function (e, t) { st.status = t.value; st.hal = 1; gambar(); });
       ctx.aksi('hal', function (e, t) { st.hal += Number(t.dataset.d); gambar(); $('#tbSiswa', ctx.el).closest('.kartu').scrollIntoView({ block: 'start', behavior: 'smooth' }); });
       ctx.aksi('pindahYatim', function (e, t) { var ke = $('[data-yatim-ke]', t.parentNode).value; if (!ke) { toast('Pilih kelas tujuan dulu.', 'galat'); return; } t.classList.add('memuat'); T('siswa.pindahKelas', { dari: t.dataset.dari, ke: ke }, { sesudah: [['siswa.daftar', {}]] }).then(function (r) { toast(r.pesan); Router.muatUlang(); }).catch(function (er) { t.classList.remove('memuat'); galatToast(er); }); });
