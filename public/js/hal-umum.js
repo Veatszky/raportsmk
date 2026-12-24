@@ -123,8 +123,19 @@ var Dash = {
   },
   wali: function (d, st) {
     if (!d.kelas) return '<div class="kartu">' + kosong('Anda belum menjadi wali kelas', 'Admin dapat menetapkan wali kelas di menu Kelas.', 'school') + '</div>';
-    var k = d.kartu, pctSiap = fmt.persen(k.siap, k.siswa), belumM = d.mapel.filter(function (m) { return m.terisi < m.total; }).length;
-    var mapel = d.mapel.slice().sort(function (a, b) { return (a.terisi / (a.total || 1)) - (b.terisi / (b.total || 1)); });
+    var k = d.kartu, pctSiap = fmt.persen(k.siap, k.siswa);
+    /* status per mapel: SAS = nilai lengkap (Tugas, UH, STS, SAS), syarat raport siap cetak; STS = nilai STS terisi */
+    var tabS = st.tabStatus || (d.sts && !d.mapel.some(function (m) { return m.terisi || m.sebagian; }) ? 'sts' : 'sas'); if (tabS === 'sts' && !d.sts) tabS = 'sas';
+    var daftarS = tabS === 'sts' ? d.sts.mapel : d.mapel, belumM = daftarS.filter(function (m) { return m.terisi < m.total; }).length;
+    var mapel = daftarS.slice().sort(function (a, b) { return (a.terisi / (a.total || 1)) - (b.terisi / (b.total || 1)); });
+    var itemS = function (m) {
+      var kurang = m.total - m.terisi, b = m.total ? Math.round(kurang / m.total * 100) : 0, w = warnaBelum(b);
+      return '<div class="item-progres"><div class="atas"><div><b>' + (m.sub ? esc(m.sub) + '. ' : '') + esc(m.nama) + '</b><small>' + (m.induk ? esc(m.induk) + ' · ' : '') + esc(m.guru) + '</small></div><span class="lencana ' + (kurang === 0 ? 'hijau' : w === 'merah' ? 'merah' : w === 'oranye' ? 'oranye' : '') + '">' + (kurang === 0 ? 'Lengkap' : m.terisi + '/' + m.total + ' siswa') + '</span></div>' +
+        '<div class="progres ' + (kurang === 0 ? 'hijau' : w) + '"><i style="width:' + (m.total ? Math.round(m.terisi / m.total * 100) : 0) + '%"></i></div>' +
+        (tabS === 'sas' && m.sebagian ? '<small class="ket-progres">' + m.sebagian + ' siswa baru sebagian, misalnya SAS belum diisi</small>' : '') + '</div>';
+    };
+    var tabHtml = d.sts ? '<div class="segmen kecil" role="tablist"><button data-aksi="tabStatus" data-t="sas" class="' + (tabS === 'sas' ? 'aktif' : '') + '">SAS / UAS</button><button data-aksi="tabStatus" data-t="sts" class="' + (tabS === 'sts' ? 'aktif' : '') + '">STS / UTS</button></div>' : '';
+    var aksesSts = d.sts ? [['sts-absensi', 'event_available', 'w-ungu', 'Kehadiran STS', 'Kehadiran & ekskul'], ['sts-leger', 'table_chart', 'w-ungu', 'Leger STS', 'Rekap nilai STS'], ['sts-raport', 'print', 'w-ungu', 'Raport STS', 'Cetak tengah semester']] : [];
     return '<div class="kartu"><div class="baris renggang" style="align-items:flex-start;gap:16px"><div><span class="pil">Wali Kelas ' + esc(d.kelas) + '</span>' +
       (d.daftar.length > 1 ? ' <select class="input" data-aksi-ubah="kelasWali" style="width:auto;display:inline-block;height:32px;margin-left:6px">' + Pilih.opsi(d.daftar, d.kelas) + '</select>' : '') +
       '<h2 style="font-size:24px;margin-top:12px">' + salam() + ', ' + esc(namaDepan(App.boot.me.nama)) + '!</h2><p class="redup" style="margin:4px 0 0">' + esc(d.kelas + ' • Semester ' + d.periode.semester + ' ' + d.periode.tahun) + '</p></div>' +
@@ -134,11 +145,11 @@ var Dash = {
       this.stat({ label: 'Mapel Lengkap', nilai: k.mapelLengkap + '/' + k.mapel, sub: fmt.persen(k.mapelLengkap, k.mapel) + '% mapel', warnaSub: 'var(--hijau-tua)', ik: 'menu_book', w: 'w-hijau' }) +
       this.stat({ label: 'Absensi Terisi', nilai: fmt.persen(k.absen, k.siswa) + '%', sub: k.absen === k.siswa ? 'Lengkap' : (k.siswa - k.absen) + ' belum', warnaSub: k.absen === k.siswa ? 'var(--hijau-tua)' : 'var(--oranye-tua)', ik: 'event_available', w: 'w-hijau' }) +
       this.stat({ label: 'Raport Siap Cetak', nilai: k.siap + '/' + k.siswa, sub: (k.siswa - k.siap) + ' belum lengkap', warnaSub: 'var(--oranye-tua)', ik: 'description', w: 'w-oranye' }) + '</div>' +
-      '<div class="kartu"><div class="kartu-kepala"><div><h3>Status Input Nilai per Mata Pelajaran</h3><p>Persentase nilai yang belum diinput guru mapel</p></div>' + (belumM ? '<span class="lencana merah">' + belumM + ' Mapel Belum Lengkap</span>' : '<span class="lencana hijau">Semua lengkap</span>') + '</div><div class="daftar-progres">' +
-      mapel.slice(0, st.semuaMapel ? 99 : 6).map(function (m) { var b = m.total ? Math.round((m.total - m.terisi) / m.total * 100) : 0, w = warnaBelum(b); return '<div class="item-progres"><div class="atas"><div><b>' + esc(m.nama) + '</b><small>' + esc(m.guru) + '</small></div><span class="lencana ' + (b === 0 ? 'hijau' : w === 'merah' ? 'merah' : w === 'oranye' ? 'oranye' : '') + '">' + (b === 0 ? '0% • Lengkap' : b + '% Belum') + '</span></div><div class="progres ' + (b === 0 ? 'hijau' : w) + '"><i style="width:' + (b === 0 ? 100 : b) + '%"></i></div></div>'; }).join('') +
+      '<div class="kartu"><div class="kartu-kepala kepala-status"><div><h3>Status Input Nilai per Mata Pelajaran</h3><p>' + (tabS === 'sts' ? 'Jumlah siswa yang nilai STS-nya sudah diisi, per mapel raport STS' : 'Jumlah siswa yang nilainya lengkap (Tugas, UH, STS, dan SAS), syarat raport siap cetak') + '</p></div><div class="baris" style="gap:8px">' + tabHtml + (belumM ? '<span class="lencana merah">' + belumM + ' mapel belum lengkap</span>' : '<span class="lencana hijau">Semua lengkap</span>') + '</div></div><div class="daftar-progres">' +
+      mapel.slice(0, st.semuaMapel ? 99 : 6).map(itemS).join('') +
       '</div>' + (mapel.length > 6 ? '<button class="btn" style="width:100%;margin-top:14px" data-aksi="semuaMapel">' + (st.semuaMapel ? 'Tampilkan lebih sedikit' : 'Lihat Semua ' + mapel.length + ' Mata Pelajaran') + ' ' + ikon(st.semuaMapel ? 'keyboard_arrow_down' : 'chevron_right', 'k') + '</button>' : '') + '</div>' +
       '<div class="kartu"><div class="kartu-kepala"><h3>Akses Cepat Wali Kelas</h3></div><div class="akses">' +
-      [['absensi', 'event_available', 'w-biru', 'Absensi', 'Sakit, izin, alpa'], ['leger', 'table_chart', 'w-biru', 'Leger Nilai', 'Rekap semua mapel'], ['peringkat', 'leaderboard', 'w-oranye', 'Peringkat Kelas', 'Urutan rata-rata'], ['raport', 'print', 'w-hijau', 'Cetak Raport', 'Excel & PDF']].map(function (a) { return '<a href="#/' + a[0] + '"><span class="ik-wadah ' + a[2] + '">' + ikon(a[1]) + '</span><span><b>' + a[3] + '</b><small>' + a[4] + '</small></span></a>'; }).join('') + '</div></div>';
+      aksesSts.concat([['absensi', 'event_available', 'w-biru', 'Kehadiran SAS', 'Sakit, izin, alpa'], ['leger', 'table_chart', 'w-biru', 'Leger SAS', 'Rekap semua mapel'], ['peringkat', 'leaderboard', 'w-oranye', 'Peringkat Kelas', 'Urutan rata-rata'], ['raport', 'print', 'w-hijau', 'Raport SAS', 'Excel & PDF']]).map(function (a) { return '<a href="#/' + a[0] + '"><span class="ik-wadah ' + a[2] + '">' + ikon(a[1]) + '</span><span><b>' + a[3] + '</b><small>' + a[4] + '</small></span></a>'; }).join('') + '</div></div>';
   },
   admin: function (d) {
     var k = d.kartu, jur = d.perJurusan, totalJ = Object.keys(jur).reduce(function (s, j) { return s + jur[j]; }, 0) || 1, warna = ['#2563EB', '#7C3AED', '#047857', '#F59E0B', '#DC2626'];
@@ -171,6 +182,7 @@ Router.daftar('dashboard', {
       ctx.aksi('peran', function (e, t) { st.peran = t.dataset.peran; Router.ke('dashboard', {}); });
       ctx.aksi('bulan', function (e, t) { var b = st.bulan !== undefined ? new Date(st.bulan) : new Date(new Date().getFullYear(), new Date().getMonth(), 1); b.setMonth(b.getMonth() + Number(t.dataset.arah)); st.bulan = b.getTime(); Router.tampilkan({ diam: true }); });
       ctx.aksi('semuaMapel', function () { st.semuaMapel = !st.semuaMapel; Router.tampilkan({ diam: true }); });
+      ctx.aksi('tabStatus', function (e, t) { st.tabStatus = t.dataset.t; Router.tampilkan({ diam: true }); });
       ctx.on('change', '[data-aksi-ubah="kelasWali"]', function (e, t) { st.kelasWali = t.value; Router.tampilkan(); });
       Pengingat.daftar();
     });
