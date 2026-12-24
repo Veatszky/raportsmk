@@ -5,7 +5,7 @@
    Data demo adalah data contoh fiktif, bukan data siswa sungguhan.
    ===================================================================== */
 var Demo = (function () {
-  var KUNCI = 'eraport-demo-v6', st = null, siapP = null, simpanT = null;
+  var KUNCI = 'eraport-demo-v7', st = null, siapP = null, simpanT = null;
   function muatSkrip(src) { return new Promise(function (ok, gagal) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { gagal(new Error('Gagal memuat ' + src)); }; document.head.appendChild(s); }); }
   function hashTeks(s) { var h1 = 0x811c9dc5, h2 = 0x01000193; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822519) ^ (h2 >>> 13); } return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36); }
   function b64(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }

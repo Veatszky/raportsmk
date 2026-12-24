@@ -5,7 +5,7 @@
    Pola: gas-scale-turbo2. Halaman TIDAK pernah memanggil fetch langsung.
    ===================================================================== */
 var CFG = window.CONFIG || {};
-var VERSI = '1.17.1';
+var VERSI = '1.17.2';
 var DEMO = CFG.USE_MOCK === true || /[?&]demo=1/.test(location.search) || !/^https?:\/\/\S+$/.test(CFG.GAS_API_URL || '') || /TEMPEL/.test(CFG.GAS_API_URL || '');
 
 /* ---------- utilitas */
@@ -261,10 +261,13 @@ var Pilih = {
   kelasWali: function (tahun) { if (Sesi.punya('admin')) return this.kelasNama(tahun); return App.boot.wali.slice(); },
   kelasNilai: function (tahun) {
     if (Sesi.punya('admin')) return this.kelasNama(tahun);
-    var s = {}, out = []; App.boot.wali.concat(App.boot.ajar.map(function (a) { return a.kelas; })).forEach(function (k) { if (!s[k]) { s[k] = 1; out.push(k); } });
-    var urut = this.kelasNama(); return out.sort(function (a, b) { return urut.indexOf(a) - urut.indexOf(b); });
+    var s = {}, out = [], urut = this.kelasNama();
+    /* hanya kelas yang masih ada: penugasan lama ke kelas yang sudah dihapus admin tidak ikut tampil */
+    App.boot.wali.concat(App.boot.ajar.map(function (a) { return a.kelas; })).forEach(function (k) { if (!s[k] && urut.indexOf(k) >= 0) { s[k] = 1; out.push(k); } });
+    return out.sort(function (a, b) { return urut.indexOf(a) - urut.indexOf(b); });
   },
   kelasInfo: function (nama) { return App.boot.kelas.filter(function (k) { return k.nama === nama; })[0] || null; },
+  tingkat: function (nama) { var k = this.kelasInfo(nama); return (k && k.tingkat) || tingkatDariNama(nama); },
   /* jenis: 'sts' = mapel raport STS, 'sas' = mapel raport SAS, kosong = semua */
   mapelUntuk: function (kelas, jenis) {
     var k = this.kelasInfo(kelas), semua = App.boot.mapel.filter(function (m) { return cocokRaport(m, jenis); }), pisah = function (v) { return String(v || '').split(/[,;|]/).map(function (x) { return x.trim(); }).filter(Boolean); };

@@ -403,49 +403,71 @@ function batangHadir(j) {
 }
 Router.daftar('absen-mapel', {
   judul: 'Absensi Mapel', kerangka: 'tabel',
+  /* Kelas dipilih per tingkat (Kelas X / XI / XII): semua rombel yang diampu di tingkat itu digabung.
+     Semester mengikuti semester aktif yang diatur admin; hanya admin yang bisa melihat semester lain. */
   param: function (q) {
     var st = HST['absen-mapel'] || {}, admin = Sesi.punya('admin'), bp = App.boot.periode, tahunL = [bp.tahun];
     if (admin) bp.daftar.forEach(function (p) { if (tahunL.indexOf(p.tahun) < 0) tahunL.push(p.tahun); });
-    var tahun = tahunL.indexOf(q.tahun) >= 0 ? q.tahun : tahunL.indexOf(st.tahun) >= 0 ? st.tahun : bp.tahun;
-    var smt = /^(Ganjil|Genap)$/.test(q.semester || '') ? q.semester : /^(Ganjil|Genap)$/.test(st.semester || '') ? st.semester : bp.semester;
-    var kelasL = Pilih.kelasNilai(tahun), ajar = tahun === bp.tahun ? App.boot.ajar : [];
-    var ajarK = ajar.filter(function (a) { return kelasL.indexOf(a.kelas) >= 0; });
-    var kelas = kelasL.indexOf(q.kelas) >= 0 ? q.kelas : kelasL.indexOf(st.kelas) >= 0 ? st.kelas : ajarK.length ? ajarK[0].kelas : kelasL[0] || '';
-    var mapelL = kelas ? Pilih.mapelUntuk(kelas, '') : [], kode = mapelL.map(function (m) { return m.kode; });
-    var milik = ajar.filter(function (a) { return a.kelas === kelas && kode.indexOf(a.mapel) >= 0; }).map(function (a) { return a.mapel; });
-    var mapel = kode.indexOf(q.mapel) >= 0 ? q.mapel : kode.indexOf(st.mapel) >= 0 && st.kelas === kelas ? st.mapel : milik[0] || kode[0] || '';
-    return { admin: admin, tahun: tahun, tahunL: tahunL, smt: smt, kelas: kelas, kelasL: kelasL, mapel: mapel, mapelL: mapelL, milik: milik, payload: { kelas: kelas, mapel: mapel, tahun: tahun, semester: smt } };
+    var tahun = tahunL.indexOf(q.tahun) >= 0 ? q.tahun : tahunL.indexOf(st.tahun) >= 0 ? st.tahun : bp.tahun, kini = tahun === bp.tahun;
+    var sah = function (s) { return /^(Ganjil|Genap)$/.test(s || ''); };
+    var smt = !admin ? bp.semester : sah(q.semester) ? q.semester : sah(st.semester) ? st.semester : bp.semester;
+    var tk = function (n) { return Pilih.tingkat(n); };
+    /* kelas yang tidak ada lagi atau belum punya siswa tidak ditawarkan */
+    var kelasL = Pilih.kelasNilai(tahun).filter(function (n) { if (!kini) return true; var k = Pilih.kelasInfo(n); return k && k.siswa !== 0; });
+    var ajar = kini ? App.boot.ajar.filter(function (a) { return kelasL.indexOf(a.kelas) >= 0; }) : [];
+    var perT = {}; kelasL.forEach(function (n) { var t = tk(n); if (t) (perT[t] = perT[t] || []).push(n); });
+    var tingkatL = ['X', 'XI', 'XII'].filter(function (t) { return perT[t]; });
+    var minta = q.tingkat || (q.kelas ? tk(q.kelas) : '');
+    var tingkat = tingkatL.indexOf(minta) >= 0 ? minta : tingkatL.indexOf(st.tingkat) >= 0 ? st.tingkat : ajar.length && tingkatL.indexOf(tk(ajar[0].kelas)) >= 0 ? tk(ajar[0].kelas) : tingkatL[0] || '';
+    var rombel = perT[tingkat] || [], sdh = {}, mapelL = [];
+    rombel.forEach(function (n) { Pilih.mapelUntuk(n, '').forEach(function (m) { if (!sdh[m.kode]) { sdh[m.kode] = 1; mapelL.push(m); } }); });
+    var kode = mapelL.map(function (m) { return m.kode; }), milik = [];
+    ajar.forEach(function (a) { if (rombel.indexOf(a.kelas) >= 0 && kode.indexOf(a.mapel) >= 0 && milik.indexOf(a.mapel) < 0) milik.push(a.mapel); });
+    var mapel = kode.indexOf(q.mapel) >= 0 ? q.mapel : kode.indexOf(st.mapel) >= 0 ? st.mapel : milik[0] || kode[0] || '';
+    return { admin: admin, tahun: tahun, tahunL: tahunL, smt: smt, tingkat: tingkat, tingkatL: tingkatL, perT: perT, mapel: mapel, mapelL: mapelL, milik: milik, payload: { tingkat: tingkat, mapel: mapel, tahun: tahun, semester: smt } };
   },
-  muat: function (q) { var x = this.param(q); return x.kelas && x.mapel ? [['absen.daftar', x.payload]] : []; },
+  muat: function (q) { var x = this.param(q); return x.tingkat && x.mapel ? [['absen.daftar', x.payload]] : []; },
   render: function (ctx) {
     var x = this.param(ctx.q), st = ctx.st, bp = App.boot.periode, hari = isoHariIni();
-    st.tahun = x.tahun; st.semester = x.smt; st.kelas = x.kelas; st.mapel = x.mapel;
+    st.tahun = x.tahun; st.semester = x.smt; st.tingkat = x.tingkat; st.mapel = x.mapel;
     var JUDUL = 'Absensi Mapel', SUB = 'Catat kehadiran siswa di setiap pertemuan. Semester Ganjil dan Genap disimpan terpisah.';
     var opsiM = function () {
       var o = function (l) { return l.map(function (m) { return '<option value="' + esc(m.kode) + '"' + (m.kode === x.mapel ? ' selected' : '') + '>' + esc(m.nama) + '</option>'; }).join(''); };
       var a = x.mapelL.filter(function (m) { return x.milik.indexOf(m.kode) >= 0; }), b = x.mapelL.filter(function (m) { return x.milik.indexOf(m.kode) < 0; });
-      return a.length && b.length ? '<optgroup label="Mapel yang Anda ampu">' + o(a) + '</optgroup><optgroup label="Mapel lain di kelas ini (lihat saja)">' + o(b) + '</optgroup>' : o(x.mapelL);
+      return a.length && b.length ? '<optgroup label="Mapel yang Anda ampu">' + o(a) + '</optgroup><optgroup label="Mapel lain (lihat saja)">' + o(b) + '</optgroup>' : o(x.mapelL);
     };
-    var segmen = '<div class="segmen ab-sem" role="tablist" aria-label="Semester">' + ['Ganjil', 'Genap'].map(function (s) {
-      var on = s === x.smt; return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'aktif' : '') + '" data-aksi="semester" data-s="' + s + '">' + ikon('calendar_month', 'k') + s + (x.tahun === bp.tahun && s === bp.semester ? '<span class="ab-aktif">aktif</span>' : '') + '</button>';
-    }).join('') + '</div>';
-    var filter = '<div class="kartu ab-filter"><div class="filter">' +
-      (x.tahunL.length > 1 ? bidang({ nama: 'tahun', label: 'Tahun Pelajaran', jenis: 'select', opsi: Pilih.opsi(x.tahunL, x.tahun) }) : '<div class="bidang ab-thn"><span class="lbl">Tahun Pelajaran</span><div class="input terkunci" title="Diatur oleh admin">' + ikon('lock', 'k') + ' ' + esc(x.tahun) + '</div></div>') +
-      '<div class="bidang"><span class="lbl">Semester</span>' + segmen + '</div>' +
-      bidang({ nama: 'kelas', label: 'Kelas', jenis: 'select', opsi: x.kelasL.length ? Pilih.opsi(x.kelasL, x.kelas) : '<option>Tidak ada kelas</option>' }) +
-      bidang({ nama: 'mapel', label: 'Mata Pelajaran', jenis: 'select', opsi: x.mapelL.length ? opsiM() : '<option>Tidak ada mapel</option>' }) + '</div></div>';
-    var ke = function (q) { Router.ke('absen-mapel', Object.assign({ tahun: st.tahun, semester: st.semester, kelas: st.kelas, mapel: st.mapel }, q)); };
+    var opsiT = x.tingkatL.map(function (t) {
+      var r = x.perT[t], l = 'Kelas ' + t + (r.length > 1 ? ' · ' + (r.length > 3 ? r.length + ' rombel' : r.join(', ')) : r[0] && r[0] !== t ? ' · ' + r[0] : '');
+      return '<option value="' + t + '"' + (t === x.tingkat ? ' selected' : '') + '>' + esc(l) + '</option>';
+    }).join('');
+    var periodeEl;
+    if (x.admin) {
+      periodeEl = (x.tahunL.length > 1 ? bidang({ nama: 'tahun', label: 'Tahun Pelajaran', jenis: 'select', opsi: Pilih.opsi(x.tahunL, x.tahun) }) : '<div class="bidang ab-thn"><span class="lbl">Tahun Pelajaran</span><div class="input terkunci" title="Diatur oleh admin">' + ikon('lock', 'k') + ' ' + esc(x.tahun) + '</div></div>') +
+        '<div class="bidang"><span class="lbl">Semester</span><div class="segmen ab-sem" role="tablist" aria-label="Semester">' + ['Ganjil', 'Genap'].map(function (s) {
+          var on = s === x.smt; return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'aktif' : '') + '" data-aksi="semester" data-s="' + s + '">' + ikon('calendar_month', 'k') + s + (x.tahun === bp.tahun && s === bp.semester ? '<span class="ab-aktif">aktif</span>' : '') + '</button>';
+        }).join('') + '</div></div>';
+    } else {
+      periodeEl = '<div class="bidang"><span class="lbl">Tahun Pelajaran · Semester</span><div class="input terkunci ab-kunci" title="Semester aktif diatur oleh admin">' + ikon('lock', 'k') + '<span>' + esc(x.tahun + ' · ' + x.smt) + '</span><span class="ab-aktif">aktif</span></div></div>';
+    }
+    var filterAtas = '<div class="kartu ab-filter' + (x.admin ? '' : ' ab-3') + '"><div class="filter">' + periodeEl +
+      bidang({ nama: 'tingkat', label: 'Kelas', jenis: 'select', opsi: opsiT || '<option>Tidak ada kelas</option>' }) +
+      bidang({ nama: 'mapel', label: 'Mata Pelajaran', jenis: 'select', opsi: x.mapelL.length ? opsiM() : '<option>Tidak ada mapel</option>' }) + '</div>';
+    var filter = function (rombelInfo) { return filterAtas + (rombelInfo || '') + '</div>'; };
+    var ke = function (q) { Router.ke('absen-mapel', Object.assign({ tahun: st.tahun, semester: st.semester, tingkat: st.tingkat, mapel: st.mapel }, q)); };
     ctx.on('change', '.ab-filter select', function (e, t) { var q = {}; q[t.name] = t.value; ke(q); });
     ctx.aksi('semester', function (e, t) { if (t.dataset.s !== x.smt) ke({ semester: t.dataset.s }); });
-    if (!x.kelas || !x.mapel) {
-      ctx.el.innerHTML = judulHal(JUDUL, SUB) + filter + '<div class="kartu">' + kosong(x.kelasL.length ? 'Belum ada mapel di kelas ini' : 'Belum ada kelas yang Anda ampu', 'Admin dapat mengatur penugasan mengajar di menu Mapel, Kelas &amp; Pengguna.', 'today') + '</div>';
+    if (!x.tingkat || !x.mapel) {
+      ctx.el.innerHTML = judulHal(JUDUL, SUB) + filter() + '<div class="kartu">' + kosong(x.tingkatL.length ? 'Belum ada mapel di kelas ini' : 'Belum ada kelas yang Anda ampu', 'Admin dapat mengatur penugasan mengajar di menu Mapel, Kelas &amp; Pengguna.', 'today') + '</div>';
       return;
     }
     return Q('absen.daftar', x.payload).then(function (d) {
       if (ctx.basi()) return;
       var P = d.pertemuan, S = d.siswa, R = d.ringkas, aktifS = S.filter(function (s) { return !s.keluar; });
+      var KD = d.kelasDaftar || [{ nama: d.kelas, siswa: aktifS.length }], banyak = KD.length > 1, namaK = KD.map(function (k) { return k.nama; });
       var belumMulai = hari < d.rentang.mulai, bisaTambah = d.bisaUbah && !belumMulai;
       var tdk = { S: 0, I: 0, A: 0 }; aktifS.forEach(function (s) { tdk.S += s.rekap.S; tdk.I += s.rekap.I; tdk.A += s.rekap.A; });
+      var rombelInfo = '<div class="ab-rombel">' + ikon('group', 'k') + '<span>' + (banyak ? 'Gabungan ' + KD.length + ' rombel:' : 'Rombel:') + '</span>' +
+        KD.map(function (k) { return '<span class="ab-rb"><b>' + esc(k.nama) + '</b>' + k.siswa + ' siswa</span>'; }).join('') + '</div>';
       var ring = function (ik, w, nilai, label, sub) { return '<div class="ab-r"><span class="ik-wadah ' + w + '">' + ikon(ik) + '</span><div><small>' + label + '</small><b>' + nilai + '</b><span>' + sub + '</span></div></div>'; };
       var ringkas = '<div class="ab-ringkas">' +
         ring('today', 'w-biru', R.pertemuan, 'Pertemuan', R.terakhir ? 'Terakhir ' + esc(tglHari(R.terakhir)) : 'Belum ada') +
@@ -455,30 +477,43 @@ Router.daftar('absen-mapel', {
       var info = !d.bisaUbah ? '<div class="catatan oranye ab-info">' + ikon('info') + '<span>' + esc(d.alasan) + '</span></div>'
         : belumMulai ? '<div class="catatan ab-info">' + ikon('schedule') + '<span>Semester ' + esc(x.smt + ' ' + x.tahun) + ' dimulai ' + esc(fmt.tgl(d.rentang.mulai, true)) + '. Pertemuan bisa ditambahkan mulai tanggal itu.</span></div>' : '';
       var tombolTambah = d.bisaUbah ? '<button class="btn utama" data-aksi="tambah"' + (belumMulai ? ' disabled' : '') + '>' + ikon('add', 'k') + ' Tambah Pertemuan</button>' : '';
+      var ikutK = function (p) { return p.kelas || namaK; };
       var chip = function (p) {
-        var j = p.jumlah, n = j.H + j.S + j.I + j.A;
+        var j = p.jumlah, n = j.H + j.S + j.I + j.A, sebagian = banyak && ikutK(p).length < KD.length;
         return '<button type="button" class="ab-p" data-aksi="buka" data-id="' + esc(p.id) + '" title="' + esc(tglHari(p.tanggal, true) + (p.materi ? ' · ' + p.materi : '')) + '"><span class="ke">Pertemuan ' + p.ke + '</span><b class="tg">' + esc(tglHari(p.tanggal)) + '</b>' +
-          '<span class="jm">' + j.H + '/' + n + ' hadir' + (n - j.H ? ' · ' + ['S', 'I', 'A'].filter(function (k) { return j[k]; }).map(function (k) { return j[k] + ' ' + k; }).join(' ') : '') + '</span>' + batangHadir(j) + (p.materi ? '<span class="mt">' + esc(p.materi) + '</span>' : '') + '</button>';
+          '<span class="jm">' + j.H + '/' + n + ' hadir' + (n - j.H ? ' · ' + ['S', 'I', 'A'].filter(function (k) { return j[k]; }).map(function (k) { return j[k] + ' ' + k; }).join(' ') : '') + '</span>' + batangHadir(j) +
+          (sebagian ? '<span class="kl">' + ikon('group', 'k') + esc(ikutK(p).join(', ')) + '</span>' : '') + (p.materi ? '<span class="mt">' + esc(p.materi) + '</span>' : '') + '</button>';
       };
       var kartuP = '<div class="kartu ab-kartu"><div class="kartu-kepala"><div><h3>Pertemuan</h3><p>' + (P.length ? P.length + ' pertemuan, terbaru di depan. ' + (d.bisaUbah ? 'Klik pertemuan untuk mengubah absensinya.' : 'Klik pertemuan untuk melihat detailnya.') : 'Belum ada pertemuan di semester ' + esc(x.smt) + '.') + '</p></div><div class="baris">' +
         '<button class="btn" data-aksi="excel"' + (P.length ? '' : ' disabled') + '>' + ikon('grid_on', 'k') + ' Unduh Excel</button>' + tombolTambah + '</div></div>' + info +
         (P.length ? '<div class="ab-daftar-p">' + P.slice().reverse().map(chip).join('') + '</div>'
           : kosong('Belum ada pertemuan', bisaTambah ? 'Klik <b>Tambah Pertemuan</b>, pilih tanggalnya, lalu tandai siswa yang tidak hadir. Siswa lain otomatis tercatat hadir.' : d.bisaUbah ? 'Tombol <b>Tambah Pertemuan</b> aktif mulai ' + esc(fmt.tgl(d.rentang.mulai, true)) + '.' : 'Pertemuan akan muncul di sini setelah guru pengampu mencatatnya.', 'today')) + '</div>';
       var kolP = P.map(function (p) { return '<th class="tengah ab-th"><button type="button" data-aksi="buka" data-id="' + esc(p.id) + '" title="' + esc(tglHari(p.tanggal, true)) + '">P' + p.ke + '<small>' + tglAngka(p.tanggal) + '</small></button></th>'; }).join('');
-      var baris = S.map(function (s) {
-        var r = s.rekap, low = s.persen !== null && s.persen < d.batas;
-        return '<tr' + (s.keluar ? ' class="ab-keluar"' : '') + '><td class="lekat tengah redup">' + (s.keluar ? '–' : s.no) + '</td><td class="lekat-2 nama ab-nama"><b>' + esc(s.nama) + '</b><small>' + (s.keluar ? 'Sudah tidak di kelas ini' : 'NIS ' + esc(s.nis || '-')) + '</small></td>' +
+      var nKol = 8 + P.length;   /* No, Nama, % Hadir, H S I A, kolom pertemuan, pengisi */
+      var sel = function (s, p) {
+        var v = p.hadir[s.nisn];
+        if (v) return '<td class="tengah ab-c"><span class="ab-k ' + v.toLowerCase() + '" title="' + ABSEN_NAMA[v] + '">' + v + '</span></td>';
+        return ikutK(p).indexOf(s.kelas) < 0 ? '<td class="tengah ab-c ab-luar" title="Kelas ' + esc(s.kelas) + ' tidak ikut pertemuan ini"></td>' : '<td class="tengah ab-c"><span class="redup" title="Belum dicatat">·</span></td>';
+      };
+      var kelasSblm = null, baris = S.map(function (s) {
+        var r = s.rekap, low = s.persen !== null && s.persen < d.batas, kepala = '';
+        if (banyak && !s.keluar && s.kelas !== kelasSblm) {
+          kelasSblm = s.kelas; var kk = KD.filter(function (k) { return k.nama === s.kelas; })[0];
+          kepala = '<tr class="ab-grup"><td class="lekat" colspan="2"><b>' + esc(s.kelas) + '</b><small>' + (kk ? kk.siswa : '') + ' siswa</small></td><td colspan="' + (nKol - 2) + '"></td></tr>';
+        }
+        if (banyak && s.keluar && kelasSblm !== '*') { kelasSblm = '*'; kepala = '<tr class="ab-grup"><td class="lekat" colspan="2"><b>Sudah pindah</b><small>catatan lama</small></td><td colspan="' + (nKol - 2) + '"></td></tr>'; }
+        return kepala + '<tr' + (s.keluar ? ' class="ab-keluar"' : '') + '><td class="lekat tengah redup">' + (s.keluar ? '–' : s.no) + '</td><td class="lekat-2 nama ab-nama"><b>' + esc(s.nama) + '</b><small>' + (s.keluar ? 'Sudah tidak di ' + esc(s.kelas || 'kelas ini') : 'NIS ' + esc(s.nis || '-')) + '</small></td>' +
           '<td class="tengah">' + (s.persen === null ? '<span class="redup">–</span>' : '<span class="lencana ' + (low ? 'merah' : 'hijau') + '">' + s.persen + '%</span>') + '</td>' +
           ABSEN_KODE.map(function (k) { return '<td class="tengah ab-n' + (r[k] && k !== 'H' ? ' ' + k.toLowerCase() : '') + (k === 'A' ? ' ab-pisah' : '') + '">' + r[k] + '</td>'; }).join('') +
-          P.map(function (p) { var v = p.hadir[s.nisn]; return '<td class="tengah ab-c">' + (v ? '<span class="ab-k ' + v.toLowerCase() + '" title="' + ABSEN_NAMA[v] + '">' + v + '</span>' : '<span class="redup" title="Belum dicatat">·</span>') + '</td>'; }).join('') + '<td class="ab-sisa"></td></tr>';
+          P.map(function (p) { return sel(s, p); }).join('') + '<td class="ab-sisa"></td></tr>';
       }).join('');
       var kaki = P.length ? '<tfoot><tr><td class="lekat"></td><td class="lekat-2 ab-nama"><b>Hadir per pertemuan</b></td><td class="tengah"><b>' + (R.persen === null ? '–' : R.persen + '%') + '</b></td><td colspan="4" class="ab-pisah"></td>' +
         P.map(function (p) { return '<td class="tengah"><b>' + p.jumlah.H + '</b></td>'; }).join('') + '<td class="ab-sisa"></td></tr></tfoot>' : '';
       var legenda = '<div class="ab-legenda">' + ABSEN_KODE.map(function (k) { return '<span><span class="ab-k ' + k.toLowerCase() + '">' + k + '</span>' + ABSEN_NAMA[k] + '</span>'; }).join('') + '</div>';
-      var kartuR = '<div class="kartu rapat"><div class="kartu-kepala"><div><h3>Rekap Kehadiran Siswa</h3><p>' + aktifS.length + ' siswa · persentase hadir dihitung dari pertemuan yang tercatat</p></div>' + legenda + '</div>' +
+      var kartuR = '<div class="kartu rapat"><div class="kartu-kepala"><div><h3>Rekap Kehadiran Siswa</h3><p>' + aktifS.length + ' siswa' + (banyak ? ' dari ' + KD.length + ' rombel' : '') + ' · persentase hadir dihitung dari pertemuan yang tercatat</p></div>' + legenda + '</div>' +
         (S.length ? '<div class="tabel-wadah ab-tabel"><table class="data ab-matriks"><thead><tr><th class="lekat tengah">No</th><th class="lekat-2">Nama Siswa</th><th class="tengah">% Hadir</th>' + ABSEN_KODE.map(function (k) { return '<th class="tengah ab-n' + (k === 'A' ? ' ab-pisah' : '') + '" title="' + ABSEN_NAMA[k] + '">' + k + '</th>'; }).join('') + kolP + '<th class="ab-sisa"></th></tr></thead><tbody>' + baris + '</tbody>' + kaki + '</table></div>'
           : '<div style="padding:0 24px 24px">' + kosong('Belum ada siswa', 'Kelas ini belum memiliki siswa aktif.', 'group') + '</div>') + '</div>';
-      ctx.el.innerHTML = judulHal(JUDUL + ' <span class="lencana">' + esc(d.kelas) + '</span>', esc(d.mapel.nama) + ' · Semester ' + esc(x.smt + ' ' + x.tahun) + (d.pengajar.length ? ' · Pengampu: ' + esc(d.pengajar.join(', ')) : '')) + filter + ringkas + kartuP + (P.length ? kartuR : '');   /* rekap baru berarti setelah ada pertemuan */
+      ctx.el.innerHTML = judulHal(JUDUL + ' <span class="lencana">' + esc(d.kelas) + '</span>', esc(d.mapel.nama) + ' · Semester ' + esc(x.smt + ' ' + x.tahun) + (d.pengajar.length ? ' · Pengampu: ' + esc(d.pengajar.join(', ')) : '')) + filter(rombelInfo) + ringkas + kartuP + (P.length ? kartuR : '');   /* rekap baru berarti setelah ada pertemuan */
       ctx.aksi('tambah', function () { if (bisaTambah) Absen.form(d, x, null); });
       ctx.aksi('buka', function (e, t) { var p = P.filter(function (z) { return z.id === t.dataset.id; })[0]; if (p) Absen.form(d, x, p); });
       ctx.aksi('excel', function () {
@@ -489,30 +524,43 @@ Router.daftar('absen-mapel', {
     });
   }
 });
-/* Form satu pertemuan: tanggal, materi, dan status tiap siswa (bawaan Hadir untuk pertemuan baru). */
+/* Form satu pertemuan: tanggal, materi, dan status tiap siswa (bawaan Hadir untuk pertemuan baru).
+   Lebih dari satu rombel: siswa dikelompokkan per kelas, dan tiap kelas bisa dikeluarkan dari pertemuan itu. */
 var Absen = {
   form: function (d, x, p) {
     var hari = isoHariIni(), bisa = d.bisaUbah, maks = d.rentang.akhir < hari ? d.rentang.akhir : hari;
     var tgl = p ? p.tanggal : (hari < d.rentang.mulai ? d.rentang.mulai : maks);
+    var KD = d.kelasDaftar || [{ nama: d.kelas }], banyak = KD.length > 1, ikut = {};
+    KD.forEach(function (k) { ikut[k.nama] = !p || !p.kelas || p.kelas.indexOf(k.nama) >= 0; });
     var siswa = d.siswa.filter(function (s) { return !s.keluar || (p && p.hadir[s.nisn]); }), status = {}, ubah = false;
     siswa.forEach(function (s) { status[s.nisn] = p ? (p.hadir[s.nisn] || '') : 'H'; });
-    var hitung = function () { var j = { H: 0, S: 0, I: 0, A: 0, kosong: 0 }; siswa.forEach(function (s) { var v = status[s.nisn]; if (j[v] !== undefined) j[v]++; else j.kosong++; }); return j; };
+    var masuk = function (s) { return !banyak || ikut[s.kelas] !== false; };
+    var hitung = function () { var j = { H: 0, S: 0, I: 0, A: 0, kosong: 0 }; siswa.forEach(function (s) { if (!masuk(s)) return; var v = status[s.nisn]; if (j[v] !== undefined) j[v]++; else j.kosong++; }); return j; };
     var tombol = function (s) {
+      var mati = !bisa || !masuk(s);
       return '<div class="ab-pilih" role="radiogroup" aria-label="Kehadiran ' + esc(s.nama) + '">' + ABSEN_KODE.map(function (k) {
-        var on = status[s.nisn] === k; return '<button type="button" class="' + k.toLowerCase() + (on ? ' aktif' : '') + '" data-s="' + k + '" role="radio" aria-checked="' + on + '" title="' + ABSEN_NAMA[k] + '"' + (bisa ? '' : ' disabled') + '>' + k + '</button>';
+        var on = status[s.nisn] === k; return '<button type="button" class="' + k.toLowerCase() + (on ? ' aktif' : '') + '" data-s="' + k + '" role="radio" aria-checked="' + on + '" title="' + ABSEN_NAMA[k] + '"' + (mati ? ' disabled' : '') + '>' + k + '</button>';
       }).join('') + '</div>';
     };
-    var daftar = siswa.map(function (s, i) {
-      return '<div class="ab-baris' + (s.keluar ? ' ab-keluar' : '') + '" data-nisn="' + esc(s.nisn) + '"><span class="no">' + (s.keluar ? '–' : i + 1) + '</span><span class="nm"><b>' + esc(s.nama) + '</b><small>' + (s.keluar ? 'Sudah tidak di kelas ini' : p && !p.hadir[s.nisn] ? 'Belum dicatat di pertemuan ini' : 'NIS ' + esc(s.nis || '-')) + '</small></span>' + tombol(s) + '</div>';
+    var barisS = function (s) {
+      return '<div class="ab-baris' + (s.keluar ? ' ab-keluar' : '') + '" data-nisn="' + esc(s.nisn) + '" data-kelas="' + esc(s.kelas || '') + '"><span class="no">' + (s.keluar ? '–' : s.no) + '</span><span class="nm"><b>' + esc(s.nama) + '</b><small>' + (s.keluar ? 'Sudah tidak di ' + esc(s.kelas || 'kelas ini') : p && !p.hadir[s.nisn] && masuk(s) ? 'Belum dicatat di pertemuan ini' : 'NIS ' + esc(s.nis || '-')) + '</small></span>' + tombol(s) + '</div>';
+    };
+    var daftar = !banyak ? siswa.map(barisS).join('') : KD.map(function (k) {
+      var anggota = siswa.filter(function (s) { return s.kelas === k.nama; }); if (!anggota.length) return '';
+      return '<div class="ab-kel' + (ikut[k.nama] ? '' : ' mati') + '" data-kel="' + esc(k.nama) + '"><div class="ab-kel-kepala">' +
+        (bisa ? '<label class="ab-ikut"><input type="checkbox" data-ikut="' + esc(k.nama) + '"' + (ikut[k.nama] ? ' checked' : '') + '><b>' + esc(k.nama) + '</b></label>' : '<b>' + esc(k.nama) + '</b>') +
+        '<small data-ket>' + (ikut[k.nama] ? anggota.filter(function (s) { return !s.keluar; }).length + ' siswa' : 'Tidak ikut pertemuan ini') + '</small></div>' + anggota.map(barisS).join('') + '</div>';
     }).join('');
     var ringkasH = function () { var j = hitung(); return ABSEN_KODE.map(function (k) { return '<span class="ab-j"><span class="ab-k ' + k.toLowerCase() + '">' + k + '</span><b>' + j[k] + '</b></span>'; }).join('') + (j.kosong ? '<span class="ab-j redup">' + j.kosong + ' belum</span>' : ''); };
-    var isi = '<div class="ab-form"><div class="ab-konteks">' + ikon('menu_book', 'k') + '<span><b>' + esc(d.mapel.nama) + '</b> · ' + esc(d.kelas) + ' · Semester ' + esc(x.smt + ' ' + x.tahun) + '</span></div>' +
+    var konteksK = d.kelas + (banyak ? ' (' + KD.map(function (k) { return k.nama; }).join(', ') + ')' : '');
+    var isi = '<div class="ab-form"><div class="ab-konteks">' + ikon('menu_book', 'k') + '<span><b>' + esc(d.mapel.nama) + '</b> · ' + esc(konteksK) + ' · Semester ' + esc(x.smt + ' ' + x.tahun) + '</span></div>' +
       '<div class="ab-isian">' + bidang({ nama: 'tanggal', label: 'Tanggal pertemuan', jenis: 'date', nilai: tgl, wajib: true, atribut: 'min="' + esc(d.rentang.mulai) + '" max="' + esc(maks) + '" required' + (bisa ? '' : ' disabled'), bantu: '<span data-hari>' + esc(tglHari(tgl, true)) + '</span>' }) +
       bidang({ nama: 'materi', label: 'Materi / kegiatan (opsional)', nilai: p ? p.materi : '', atribut: 'maxlength="200" placeholder="Contoh: Praktik konfigurasi jaringan"' + (bisa ? '' : ' disabled') }) + '</div>' +
       '<div class="ab-alat"><div class="ab-hitung" data-hitung>' + ringkasH() + '</div>' + (bisa ? '<button type="button" class="btn kecil" data-semua>' + ikon('done_all', 'k') + ' Semua hadir</button>' : '') + '</div>' +
-      (bisa ? '<p class="ab-bantu">Semua siswa tercatat <b>Hadir</b>. Cukup ketuk S, I, atau A untuk siswa yang tidak hadir.</p>' : '') +
+      (bisa ? '<p class="ab-bantu">Semua siswa tercatat <b>Hadir</b>. Cukup ketuk S, I, atau A untuk siswa yang tidak hadir.' + (banyak ? ' Hilangkan centang kelas yang tidak ikut pertemuan ini.' : '') + '</p>' : '') +
       '<div class="ab-siswa">' + (daftar || kosong('Belum ada siswa', '', 'group')) + '</div></div>';
-    var aksi = bisa ? (p ? [{ label: ikon('delete', 'k') + ' Hapus', kelas: 'hantu ab-hapus', klik: function () { return Absen.hapus(d, x, p).then(function (ok) { if (ok) { ubah = false; asli(); Router.muatUlang(); } }); } }] : [])
+    var cakupan = function () { var o = { id: p.id, tahun: x.tahun, semester: x.smt }; if (x.payload.tingkat) o.tingkat = x.payload.tingkat; else if (x.payload.kelas) o.kelas = x.payload.kelas; return o; };
+    var aksi = bisa ? (p ? [{ label: ikon('delete', 'k') + ' Hapus', kelas: 'hantu ab-hapus', klik: function () { return Absen.hapus(d, x, p, cakupan()).then(function (ok) { if (ok) { ubah = false; asli(); Router.muatUlang(); } }); } }] : [])
       .concat([{ label: 'Batal', kelas: 'hantu' }, { label: ikon('save', 'k') + ' Simpan', kelas: 'utama', klik: function (m) { return simpan(m); } }]) : [{ label: 'Tutup', kelas: 'utama' }];
     var m = modal({ judul: p ? (bisa ? 'Ubah ' : '') + 'Pertemuan ke-' + p.ke : 'Tambah Pertemuan', isi: isi, aksi: aksi, tanpaFokus: true });
     m.el.querySelector('.modal').classList.add('ab-modal');
@@ -530,8 +578,19 @@ var Absen = {
       var sm = $('.nm small', b); if (sm && /Belum dicatat/.test(sm.textContent)) sm.textContent = 'Baru dicatat';
     };
     m.el.addEventListener('click', function (e) {
-      var t = e.target.closest('.ab-pilih button'); if (t && bisa) { pasang(t.closest('.ab-baris').dataset.nisn, t.dataset.s); segarkan(); return; }
-      if (e.target.closest('[data-semua]')) { siswa.forEach(function (s) { if (!s.keluar) pasang(s.nisn, 'H'); }); segarkan(); }
+      var t = e.target.closest('.ab-pilih button'); if (t && bisa && !t.disabled) { pasang(t.closest('.ab-baris').dataset.nisn, t.dataset.s); segarkan(); return; }
+      if (e.target.closest('[data-semua]')) { siswa.forEach(function (s) { if (!s.keluar && masuk(s)) pasang(s.nisn, 'H'); }); segarkan(); }
+    });
+    m.el.addEventListener('change', function (e) {
+      var c = e.target.closest('[data-ikut]'); if (!c) return;
+      var k = c.dataset.ikut, wadah = c.closest('.ab-kel'); ikut[k] = c.checked; ubah = true; wadah.classList.toggle('mati', !c.checked);
+      siswa.forEach(function (s) { if (s.kelas === k && c.checked && !s.keluar && !status[s.nisn]) status[s.nisn] = 'H'; });
+      $$('.ab-baris', wadah).forEach(function (b) {
+        var s = siswa.filter(function (z) { return z.nisn === b.dataset.nisn; })[0]; if (!s) return;
+        $$('.ab-pilih button', b).forEach(function (t) { var on = status[s.nisn] === t.dataset.s; t.disabled = !c.checked; t.classList.toggle('aktif', on); t.setAttribute('aria-checked', on); });
+      });
+      $('[data-ket]', wadah).textContent = c.checked ? siswa.filter(function (s) { return s.kelas === k && !s.keluar; }).length + ' siswa' : 'Tidak ikut pertemuan ini';
+      segarkan();
     });
     var inTgl = $('[name="tanggal"]', m.el), inMat = $('[name="materi"]', m.el);
     inTgl.addEventListener('input', function () { ubah = true; $('[data-hari]', m.el).textContent = inTgl.value ? tglHari(inTgl.value, true) : 'Pilih tanggal'; });
@@ -542,10 +601,11 @@ var Absen = {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return galat('Pilih tanggal pertemuan.');
       if (t < d.rentang.mulai || t > d.rentang.akhir) return galat('Tanggal harus di semester ' + x.smt + ' (' + fmt.tgl(d.rentang.mulai) + ' sampai ' + fmt.tgl(d.rentang.akhir) + ').');
       if (t > hari) return galat('Tanggal pertemuan tidak boleh melewati hari ini.');
-      var h = {}; siswa.forEach(function (s) { if (status[s.nisn]) h[s.nisn] = status[s.nisn]; });
+      if (banyak && !KD.some(function (k) { return ikut[k.nama]; })) return Promise.reject(new ApiError('VALIDATION', 'Centang minimal satu kelas yang ikut pertemuan ini.'));
+      var h = {}; siswa.forEach(function (s) { if (status[s.nisn] && masuk(s)) h[s.nisn] = status[s.nisn]; });
       if (!Object.keys(h).length) return Promise.reject(new ApiError('VALIDATION', 'Belum ada siswa yang dicatat.'));
       var ganda = d.pertemuan.filter(function (z) { return z.tanggal === t && (!p || z.id !== p.id); })[0];
-      var lanjut = ganda ? konfirmasi('Tanggal ini sudah dipakai', 'Pertemuan ke-' + ganda.ke + ' juga tercatat pada <b>' + esc(tglHari(t, true)) + '</b>. Simpan sebagai pertemuan terpisah, misalnya dua sesi di hari yang sama?', 'Simpan terpisah', 'Periksa lagi') : Promise.resolve(true);
+      var lanjut = ganda ? konfirmasi('Tanggal ini sudah dipakai', 'Pertemuan ke-' + ganda.ke + ' juga tercatat pada <b>' + esc(tglHari(t, true)) + '</b>' + (banyak && ganda.kelas ? ' (' + esc(ganda.kelas.join(', ')) + ')' : '') + '. Simpan sebagai pertemuan terpisah, misalnya dua sesi di hari yang sama?', 'Simpan terpisah', 'Periksa lagi') : Promise.resolve(true);
       return lanjut.then(function (ok) {
         if (!ok) return;
         return T('absen.simpan', Object.assign({}, x.payload, { id: p ? p.id : '', tanggal: t, materi: inMat.value.trim(), hadir: h }), { sesudah: [['absen.daftar', x.payload]] }).then(function (r) {
@@ -554,10 +614,11 @@ var Absen = {
       });
     };
   },
-  hapus: function (d, x, p) {
-    return konfirmasi('Hapus pertemuan ke-' + p.ke + '?', 'Absensi <b>' + esc(tglHari(p.tanggal, true)) + '</b> untuk ' + esc(d.mapel.nama) + ' di ' + esc(d.kelas) + ' akan dihapus. Nomor pertemuan sesudahnya ikut maju.', 'Hapus', 'Batal', true).then(function (ok) {
+  hapus: function (d, x, p, cakupan) {
+    var kls = p.kelas && p.kelas.length ? p.kelas.join(', ') : d.kelas;
+    return konfirmasi('Hapus pertemuan ke-' + p.ke + '?', 'Absensi <b>' + esc(tglHari(p.tanggal, true)) + '</b> untuk ' + esc(d.mapel.nama) + ' di ' + esc(kls) + ' akan dihapus. Nomor pertemuan sesudahnya ikut maju.', 'Hapus', 'Batal', true).then(function (ok) {
       if (!ok) return false;
-      return T('absen.hapus', { id: p.id, tahun: x.tahun, semester: x.smt }, { sesudah: [['absen.daftar', x.payload]] }).then(function (r) { toast(r.pesan); return true; });
+      return T('absen.hapus', cakupan || { id: p.id, tahun: x.tahun, semester: x.smt }, { sesudah: [['absen.daftar', x.payload]] }).then(function (r) { toast(r.pesan); return true; });
     });
   }
 };
