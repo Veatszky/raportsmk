@@ -8,7 +8,7 @@
    ===================================================================== */
 var CC = typeof CC === 'object' && CC ? CC : {};
 CC.A = CC.A || {};
-CC.VERSI = '1.16.0';
+CC.VERSI = '1.17.0';
 
 /* ---------- Skema tab (header baris 1). Tab ber-akhiran _P dibuat per periode. */
 CC.SKEMA = {
@@ -24,9 +24,10 @@ CC.SKEMA = {
   Raport_P: ['id', 'nisn', 'kelas', 'semester', 'sakit', 'izin', 'alpa', 'ekskul', 'prestasi', 'catatan', 'keputusan', 'status', 'terbit', 'oleh', 'pdf', 'diubah'],
   STS_P: ['id', 'nisn', 'kelas', 'semester', 'sakit', 'izin', 'alpa', 'oleh', 'diubah', 'ekskul'],
   Atur_P: ['id', 'mapel', 'kelas', 'bobotTugas', 'bobotUh', 'bobotSts', 'bobotSas', 'stsTugas', 'stsUh', 'oleh', 'diubah'],
+  Absen_P: ['id', 'mapel', 'kelas', 'tanggal', 'materi', 'hadir', 'guru', 'dibuat', 'diubah'],   /* absensi mapel per pertemuan, satu tab per semester */
   Log_M: ['id', 'waktu', 'user', 'nama', 'aksi', 'detail']
 };
-CC.TEKS_KOLOM = { Siswa: ['id', 'nis', 'nisn'], Pengguna: ['nip'], Mapel: ['kode'], Nilai_P: ['nisn', 'tugas', 'uh'], Raport_P: ['id', 'nisn'], STS_P: ['id', 'nisn'], Atur_P: ['id', 'mapel', 'kelas'] };
+CC.TEKS_KOLOM = { Siswa: ['id', 'nis', 'nisn'], Pengguna: ['nip'], Mapel: ['kode'], Nilai_P: ['nisn', 'tugas', 'uh'], Raport_P: ['id', 'nisn'], STS_P: ['id', 'nisn'], Atur_P: ['id', 'mapel', 'kelas'], Absen_P: ['id', 'mapel', 'kelas', 'tanggal', 'hadir'] };
 
 /* ---------- Pengaturan bawaan (kelas C: boleh di sheet Pengaturan) */
 CC.DEFAULT = {
@@ -452,6 +453,7 @@ CC.menuUntuk = function (u) {
   /* label = teks di bawah judul grup (sidebar); judul = nama lengkap untuk judul halaman & pencarian */
   var M = [
     { id: 'dashboard', label: 'Dashboard', ikon: 'dashboard', peran: ['guru', 'wali', 'admin'] },
+    { id: 'absen-mapel', label: 'Absensi Mapel', judul: 'Absensi Siswa per Mapel', ikon: 'today', peran: ['guru', 'wali', 'admin'] },
     { id: 'sts-nilai', label: 'Input Nilai', judul: 'Input Nilai STS', ikon: 'edit_note', peran: ['guru', 'wali', 'admin'] },
     { id: 'sts-absensi', label: 'Kehadiran & Ekskul', judul: 'Kehadiran & Ekstrakurikuler STS', ikon: 'event_available', peran: ['wali', 'admin'] },
     { id: 'sts-leger', label: 'Leger Nilai', judul: 'Leger Nilai STS', ikon: 'table_chart', peran: ['wali', 'admin'] },
@@ -741,6 +743,114 @@ CC.A['catatan.simpan'] = { roles: ['wali'], tulis: true, fn: function (ctx, p) {
     CC.upsert(t, s.nisn, d);
     CC.catat(ctx, 'Simpan catatan raport', s.nama + ' · ' + kls.nama);
     return { pesan: 'Catatan ' + s.nama + ' tersimpan.' };
+  });
+} };
+
+/* =====================================================================
+   ABSENSI MAPEL · kehadiran siswa per pertemuan, dicatat guru pengampu
+   Satu tab per semester (Absen_2026-2027_Ganjil, Absen_2026-2027_Genap), jadi Ganjil dan Genap terpisah.
+   Satu baris = satu pertemuan satu mapel di satu kelas · hadir = JSON { nisn: 'H' | 'S' | 'I' | 'A' }.
+   Nomor pertemuan tidak disimpan: dihitung dari urutan tanggal, jadi hapus/ubah tanggal tidak merusak urutan.
+   ===================================================================== */
+CC.BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+CC.tglPanjang = function (iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(CC.str(iso)); return m ? Number(m[3]) + ' ' + CC.BULAN[Number(m[2]) - 1] + ' ' + m[1] : CC.str(iso); };
+CC.tglValid = function (s) { if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; var d = new Date(s + 'T00:00:00Z'); return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s; };
+CC.tabAbsen = function (per) { return 'Absen_' + per.kode; };
+CC.STATUS_ABSEN = ['H', 'S', 'I', 'A'];
+CC.BATAS_HADIR = 75;                                   /* persen kehadiran minimal; di bawahnya ditandai perlu perhatian */
+/* Rentang tanggal tiap semester (longgar beberapa hari di ujung agar kalender sekolah yang mundur tetap muat). */
+CC.rentangSemester = function (per) {
+  var y = String(per.tahun).split('/');
+  return per.semester === 'Genap' ? { mulai: y[1] + '-01-01', akhir: y[1] + '-07-14' } : { mulai: y[0] + '-06-15', akhir: y[0] + '-12-31' };
+};
+CC.urutPertemuan = function (rows) {
+  return rows.slice().sort(function (a, b) { return CC.str(a.tanggal).localeCompare(CC.str(b.tanggal)) || CC.str(a.dibuat).localeCompare(CC.str(b.dibuat)) || CC.str(a.id).localeCompare(CC.str(b.id)); });
+};
+/* Daftar siswa absensi: tahun pelajaran aktif = siswa aktif kelas itu sekarang (Ganjil maupun Genap);
+   tahun lalu = anggota dari nilai/raport. Siswa yang sudah pindah tetapi punya catatan tetap tampil (keluar: true). */
+CC.anggotaAbsen = function (kls, per, rows) {
+  var daftar = per.tahun === CC.periodeAktif().tahun ? CC.anggota(kls, { aktif: true }) : CC.anggota(kls, per), ada = {}, lain = {};
+  daftar.forEach(function (s) { ada[s.nisn] = 1; });
+  (rows || []).forEach(function (r) { Object.keys(CC.json(r.hadir, {})).forEach(function (n) { if (!ada[n]) lain[n] = 1; }); });
+  var idx = {}; if (Object.keys(lain).length) CC.rows('Siswa').forEach(function (s) { idx[s.nisn] = s; });
+  var keluar = Object.keys(lain).map(function (n) { var s = idx[n]; return { nisn: n, nis: s ? CC.str(s.nis) : '', nama: s ? s.nama : 'NISN ' + n, jk: s ? s.jk : '', keluar: true }; })
+    .sort(function (a, b) { return CC.str(a.nama).localeCompare(CC.str(b.nama)); });
+  return daftar.map(function (s) { return { nisn: s.nisn, nis: CC.str(s.nis), nama: s.nama, jk: s.jk }; }).concat(keluar);
+};
+/* Lihat: admin, wali kelas itu, atau guru yang ditugaskan mengampu mapel itu di kelas itu.
+   Ubah: hanya guru pengampu, dan hanya di tahun pelajaran aktif (semester Ganjil dan Genap sama-sama bisa diisi). */
+CC.aksesAbsen = function (u, kls, m, per) {
+  var pen = CC.penugasan(per.tahun).filter(function (x) { return x.mapel === m.kode && x.kelas === kls.nama; });
+  var ampu = CC.punya(u, 'guru') && pen.some(function (x) { return x.guru === u.id; });
+  if (!ampu && !CC.punya(u, 'admin') && CC.waliDari(u, per.tahun).indexOf(kls.nama) < 0) throw CC.galat('FORBIDDEN', 'Absensi ' + m.nama + ' di ' + kls.nama + ' hanya untuk guru pengampunya.');
+  var aktif = per.tahun === CC.periodeAktif().tahun, nama = pen.map(function (x) { return CC.namaPengguna(x.guru); }).filter(Boolean);
+  return { pengajar: nama, bisaUbah: ampu && aktif,
+    alasan: ampu ? (aktif ? '' : 'Absensi tahun pelajaran lalu hanya bisa dilihat.') : nama.length ? 'Absensi ini diisi oleh guru pengampu (' + nama.join(', ') + '). Anda hanya dapat melihat.' : 'Mapel ini belum punya guru pengampu di kelas ' + kls.nama + '. Atur di menu Mapel, Kelas & Pengguna > Penugasan.' };
+};
+CC.hitungHadir = function (h) { var j = { H: 0, S: 0, I: 0, A: 0 }; Object.keys(h || {}).forEach(function (n) { if (j[h[n]] !== undefined) j[h[n]]++; }); return j; };
+CC.A['absen.daftar'] = { roles: ['guru', 'wali', 'admin'], fn: function (ctx, p) {
+  var per = CC.periode(p), kls = CC.kelas(per.tahun, CC.str(p.kelas)), m = CC.mapelByKode(CC.str(p.mapel));
+  if (!m) throw CC.galat('NOT_FOUND', 'Mata pelajaran tidak ditemukan.');
+  var ak = CC.aksesAbsen(ctx.u, kls, m, per);
+  var rows = CC.urutPertemuan(CC.rows(CC.tabAbsen(per)).filter(function (r) { return r.mapel === m.kode && r.kelas === kls.nama; }));
+  var siswa = CC.anggotaAbsen(kls, per, rows), rekap = {};
+  siswa.forEach(function (s) { rekap[s.nisn] = { H: 0, S: 0, I: 0, A: 0 }; });
+  var pertemuan = rows.map(function (r, i) {
+    var h = CC.json(r.hadir, {});
+    Object.keys(h).forEach(function (n) { if (rekap[n] && rekap[n][h[n]] !== undefined) rekap[n][h[n]]++; });
+    return { id: r.id, ke: i + 1, tanggal: CC.str(r.tanggal).slice(0, 10), materi: CC.str(r.materi), hadir: h, jumlah: CC.hitungHadir(h), guru: CC.namaPengguna(r.guru), diubah: CC.str(r.diubah || r.dibuat) };
+  });
+  var tH = 0, tN = 0, rendah = 0;
+  var baris = siswa.map(function (s, i) {
+    var r = rekap[s.nisn], n = r.H + r.S + r.I + r.A, pr = n ? Math.round(r.H / n * 100) : null;
+    if (!s.keluar) { tH += r.H; tN += n; if (pr !== null && pr < CC.BATAS_HADIR) rendah++; }
+    return { no: i + 1, nisn: s.nisn, nis: s.nis, nama: s.nama, jk: s.jk, keluar: !!s.keluar, rekap: r, tercatat: n, persen: pr };
+  });
+  return { kelas: kls.nama, tingkat: kls.tingkat, mapel: { kode: m.kode, nama: m.nama }, periode: per, rentang: CC.rentangSemester(per), hariIni: CC.isoTgl(),
+    bisaUbah: ak.bisaUbah, alasan: ak.alasan, pengajar: ak.pengajar, batas: CC.BATAS_HADIR, pertemuan: pertemuan, siswa: baris,
+    ringkas: { pertemuan: pertemuan.length, persen: tN ? Math.round(tH / tN * 100) : null, rendah: rendah, terakhir: pertemuan.length ? pertemuan[pertemuan.length - 1].tanggal : '' } };
+} };
+/* Tambah (tanpa id) atau ubah (dengan id) satu pertemuan. p.hadir = { nisn: 'H'|'S'|'I'|'A' } untuk siswa kelas itu. */
+CC.A['absen.simpan'] = { roles: ['guru'], tulis: true, fn: function (ctx, p) {
+  var tgl = CC.str(p.tanggal), materi = CC.str(p.materi).replace(/\s+/g, ' ').slice(0, 200), masuk = p.hadir && typeof p.hadir === 'object' ? p.hadir : {}, salah = {};
+  if (!CC.tglValid(tgl)) throw CC.galat('VALIDATION', 'Isi tanggal pertemuan dengan benar.', { tanggal: 'Tanggal tidak valid.' });
+  Object.keys(masuk).forEach(function (n) { masuk[n] = CC.str(masuk[n]).toUpperCase(); if (CC.STATUS_ABSEN.indexOf(masuk[n]) < 0) salah[n] = 'Pilih H, S, I, atau A.'; });
+  if (Object.keys(salah).length) throw CC.galat('VALIDATION', 'Status kehadiran hanya H (hadir), S (sakit), I (izin), atau A (alpa).', salah);
+  return CC.env.kunci(function () {
+    var per = CC.periode(p), kls = CC.kelas(per.tahun, CC.str(p.kelas)), m = CC.mapelByKode(CC.str(p.mapel));
+    if (!m) throw CC.galat('NOT_FOUND', 'Mata pelajaran tidak ditemukan.');
+    var ak = CC.aksesAbsen(ctx.u, kls, m, per);
+    if (!ak.bisaUbah) throw CC.galat('FORBIDDEN', ak.alasan || 'Anda tidak dapat mengubah absensi ini.');
+    var rg = CC.rentangSemester(per);
+    if (tgl < rg.mulai || tgl > rg.akhir) throw CC.galat('VALIDATION', 'Tanggal pertemuan semester ' + per.semester + ' ' + per.tahun + ' harus antara ' + CC.tglPanjang(rg.mulai) + ' dan ' + CC.tglPanjang(rg.akhir) + '.', { tanggal: 'Di luar semester ' + per.semester + '.' });
+    if (tgl > CC.isoTgl(new Date(CC.sekarang().getTime() + 864e5))) throw CC.galat('VALIDATION', 'Tanggal pertemuan tidak boleh melewati hari ini.', { tanggal: 'Tanggal belum terjadi.' });
+    var t = CC.tabAbsen(per); CC.pastikan(t, 'Absen_P');
+    var id = CC.str(p.id), lama = id ? CC.env.db.get(t, id) : null;
+    if (id && (!lama || lama.mapel !== m.kode || lama.kelas !== kls.nama)) throw CC.galat('NOT_FOUND', 'Pertemuan tidak ditemukan. Muat ulang halaman.');
+    var lamaH = lama ? CC.json(lama.hadir, {}) : {}, h = {}, n = 0;
+    CC.anggotaAbsen(kls, per, lama ? [lama] : []).forEach(function (s) {   /* siswa yang sudah pindah: catatan lamanya dipertahankan */
+      var v = masuk[s.nisn] || lamaH[s.nisn] || ''; if (v) { h[s.nisn] = v; n++; }
+    });
+    if (!n) throw CC.galat('VALIDATION', 'Belum ada siswa yang dicatat kehadirannya.');
+    var w = CC.isoWaktu(), d = { mapel: m.kode, kelas: kls.nama, tanggal: tgl, materi: materi, hadir: JSON.stringify(h), diubah: w };
+    if (lama) CC.env.db.update(t, id, d);
+    else { id = CC.idPendek(); CC.env.db.insert(t, [Object.assign({ id: id, guru: ctx.u.id, dibuat: w }, d)]); }
+    var urut = CC.urutPertemuan(CC.rows(t).filter(function (r) { return r.mapel === m.kode && r.kelas === kls.nama; })), ke = 0;
+    urut.forEach(function (r, i) { if (r.id === id) ke = i + 1; });
+    var j = CC.hitungHadir(h), tdk = [['S', 'sakit'], ['I', 'izin'], ['A', 'alpa']].filter(function (x) { return j[x[0]]; }).map(function (x) { return j[x[0]] + ' ' + x[1]; });
+    CC.catat(ctx, lama ? 'Ubah absensi mapel' : 'Tambah pertemuan', m.kode + ' ' + kls.nama + ' ' + tgl);
+    return { id: id, ke: ke, pesan: 'Pertemuan ke-' + ke + ' (' + CC.tglPanjang(tgl) + ') tersimpan: ' + j.H + ' hadir' + (tdk.length ? ', ' + tdk.join(', ') : '') + '.' };
+  });
+} };
+CC.A['absen.hapus'] = { roles: ['guru'], tulis: true, fn: function (ctx, p) {
+  return CC.env.kunci(function () {
+    var per = CC.periode(p), t = CC.tabAbsen(per), r = CC.env.db.ada(t) ? CC.env.db.get(t, CC.str(p.id)) : null;
+    if (!r) throw CC.galat('NOT_FOUND', 'Pertemuan tidak ditemukan atau sudah dihapus.');
+    var kls = CC.kelas(per.tahun, r.kelas), m = CC.mapelByKode(r.mapel) || { kode: r.mapel, nama: r.mapel }, ak = CC.aksesAbsen(ctx.u, kls, m, per);
+    if (!ak.bisaUbah) throw CC.galat('FORBIDDEN', ak.alasan || 'Anda tidak dapat menghapus pertemuan ini.');
+    var tgl = CC.str(r.tanggal).slice(0, 10);                     /* db.hapus mengosongkan objek baris: simpan tanggalnya dulu */
+    CC.env.db.hapus(t, r.id); CC.catat(ctx, 'Hapus pertemuan', m.kode + ' ' + kls.nama + ' ' + tgl);
+    return { pesan: 'Pertemuan ' + CC.tglPanjang(tgl) + ' dihapus.' };
   });
 } };
 
@@ -1086,7 +1196,8 @@ CC.A['dash.guru'] = { roles: ['guru'], fn: function (ctx) {
   CC.rows(CC.tabNilai(per)).forEach(function (r) { idx[r.nisn + '|' + r.mapel] = r; });
   var cp = {}; CC.rows('CapaianPembelajaran').forEach(function (r) { if (r.tahun === per.tahun && r.semester === per.semester && CC.str(r.deskripsi)) cp[r.mapel + '|' + r.tingkat] = 1; });
   var kelasT = {}; CC.kelasTahun(per.tahun).forEach(function (k) { kelasT[k.nama] = k; });
-  var siswaUnik = {}, belum = 0, total = 0, dinilai = 0, cpBelum = {};
+  var siswaUnik = {}, belum = 0, total = 0, dinilai = 0, cpBelum = {}, abN = {};
+  CC.rows(CC.tabAbsen(per)).forEach(function (r) { var o = abN[r.mapel + '|' + r.kelas] = abN[r.mapel + '|' + r.kelas] || { n: 0, t: '' }; o.n++; if (CC.str(r.tanggal) > o.t) o.t = CC.str(r.tanggal).slice(0, 10); });
   var tugas = CC.mengajar(ctx.u, per.tahun).map(function (x) {
     var k = kelasT[x.kelas], m = CC.mapelByKode(x.mapel); if (!k || !m) return null;
     var ang = CC.anggota(k, per), nil = [], lengkap = 0, bobot = CC.bobotUntuk(per, m.kode, k), stsSaja = !CC.diSas(m), rk = stsSaja ? null : CC.timpaRangkum(idx, m, k, per);
@@ -1098,7 +1209,8 @@ CC.A['dash.guru'] = { roles: ['guru'], fn: function (ctx) {
     });
     total += ang.length; dinilai += lengkap; belum += ang.length - lengkap;
     if (!stsSaja && !cp[m.kode + '|' + k.tingkat]) cpBelum[m.kode + '|' + k.tingkat] = m.nama + ' (' + k.tingkat + ')';
-    return { mapel: m.kode, mapelNama: m.nama, kelas: k.nama, siswa: ang.length, lengkap: lengkap, rata: nil.length ? CC.bulat2(CC.rata(nil)) : null, tertinggi: nil.length ? Math.max.apply(null, nil) : null, kunci: CC.benar(k.kunci), kunciSts: CC.benar(k.kunciSts), raport: CC.raportMapel(m), induk: CC.str(m.induk), rangkum: rk ? rk.sumber.length : 0 };
+    var ab = abN[m.kode + '|' + k.nama] || { n: 0, t: '' };
+    return { mapel: m.kode, mapelNama: m.nama, kelas: k.nama, siswa: ang.length, pertemuan: ab.n, absenTerakhir: ab.t, lengkap: lengkap, rata: nil.length ? CC.bulat2(CC.rata(nil)) : null, tertinggi: nil.length ? Math.max.apply(null, nil) : null, kunci: CC.benar(k.kunci), kunciSts: CC.benar(k.kunciSts), raport: CC.raportMapel(m), induk: CC.str(m.induk), rangkum: rk ? rk.sumber.length : 0 };
   }).filter(Boolean);
   var kelasN = {}; tugas.forEach(function (t) { kelasN[t.kelas] = 1; });
   return { periode: per, kartu: { kelas: Object.keys(kelasN).length, siswa: Object.keys(siswaUnik).length, belum: belum, cpBelum: Object.keys(cpBelum).length }, tugas: tugas,
@@ -1218,6 +1330,7 @@ CC.normSiswa = function (d, tahun) {
 /* NISN diisi/diganti setelah siswa punya nilai: pindahkan baris nilai & raport ke kunci baru. */
 CC.pindahKunciSiswa = function (lama, baru) {
   CC.env.db.tabs().forEach(function (t) {
+    if (/^Absen_/.test(t)) { CC.rows(t).forEach(function (r) { var h = CC.json(r.hadir, {}); if (h[lama] === undefined) return; h[baru] = h[lama]; delete h[lama]; CC.env.db.update(t, r.id, { hadir: JSON.stringify(h) }); }); return; }
     var m = t.match(/^(Nilai|Raport|STS)_/); if (!m) return;
     var head = CC.SKEMA[m[1] + '_P'], pindah = CC.rows(t).filter(function (r) { return r.nisn === lama; });
     pindah.forEach(function (r) {
@@ -1697,7 +1810,7 @@ CC.gantiNamaKelas = function (tahun, lama, baru) {
       CC.rows(t).filter(function (x) { return x.kelas === lama; }).forEach(function (x) { var o = {}; CC.SKEMA.Atur_P.forEach(function (h) { o[h] = x[h] === undefined ? '' : x[h]; }); o.kelas = baru; o.id = x.mapel + '|' + baru; CC.env.db.hapus(t, x.id); CC.env.db.insert(t, [o]); });
       return;
     }
-    if (!/^(Nilai|Raport|STS)_/.test(t)) return;
+    if (!/^(Nilai|Raport|STS|Absen)_/.test(t)) return;
     CC.rows(t).filter(function (x) { return x.kelas === lama; }).forEach(function (x) { CC.env.db.update(t, x.id, { kelas: baru }); });
   });
   CC._m = {};
@@ -2093,7 +2206,18 @@ CC.contohData = function (tahun, semester, perKelas) {
   var hari = CC.sekarang(), tg = function (d) { var x = new Date(hari.getTime() + d * 864e5); return CC.isoTgl(x); };
   var agenda = [{ id: 'a1', tanggal: tg(0), jam: '09:00', judul: 'Rapat pleno kenaikan kelas', tempat: 'Ruang Guru', untuk: 'semua' }, { id: 'a2', tanggal: tg(0), jam: '13:00', judul: 'Verifikasi leger nilai XII', tempat: 'Lab Komputer 1', untuk: 'wali,admin' },
     { id: 'a3', tanggal: tg(9), jam: '08:00', judul: 'Pembagian raport semester ' + semester.toLowerCase(), tempat: 'Aula', untuk: 'semua' }];
-  return { mapel: awal.mapel, kelas: awal.kelas, pengguna: pengguna, penugasan: penugasan, siswa: siswa, nilai: nilai, raport: raport, sts: sts, cp: cp, agenda: agenda, batasInput: tg(5) };
+  var absen = [], rgA = CC.rentangSemester(per), ujung = CC.isoTgl(hari) < rgA.akhir ? hari : new Date(rgA.akhir + 'T12:00:00');
+  var MATERI = ['Pengenalan materi dan tujuan pembelajaran', 'Diskusi kelompok', 'Latihan soal', 'Praktik terbimbing', 'Presentasi hasil kerja', 'Ulangan harian'];
+  penugasan.filter(function (x) { return x.guru === 'u1' || x.guru === 'u2'; }).forEach(function (x, xi) {
+    var ang = siswa.filter(function (s) { return s.kelas === x.kelas; });
+    for (var k = 3 + (xi % 3); k >= 1; k--) {
+      var tgl = CC.isoTgl(new Date(ujung.getTime() - (k * 7 - (xi % 5)) * 864e5)), h = {};
+      if (tgl < rgA.mulai) continue;
+      ang.forEach(function (s) { var r = acak(); h[s.nisn] = r < 0.9 ? 'H' : r < 0.94 ? 'S' : r < 0.97 ? 'I' : 'A'; });
+      absen.push({ id: 'ab' + absen.length, mapel: x.mapel, kelas: x.kelas, tanggal: tgl, materi: MATERI[(xi + k) % MATERI.length], hadir: JSON.stringify(h), guru: x.guru, dibuat: tgl + ' 08:00', diubah: tgl + ' 08:00' });
+    }
+  });
+  return { mapel: awal.mapel, kelas: awal.kelas, pengguna: pengguna, penugasan: penugasan, siswa: siswa, nilai: nilai, raport: raport, sts: sts, cp: cp, agenda: agenda, absen: absen, batasInput: tg(5) };
 };
 CC.mapelUntukKelasDari = function (mapel, kls) {
   return mapel.filter(function (m) { var j = CC.daftar(m.jurusan), t = CC.daftar(m.tingkat); return (!j.length || j.indexOf('Semua') >= 0 || (j.indexOf(kls.jurusan) >= 0 || (kls.jurusanAsli && j.indexOf(kls.jurusanAsli) >= 0))) && (!t.length || t.indexOf(kls.tingkat) >= 0); });

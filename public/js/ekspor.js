@@ -671,11 +671,47 @@ var Ekspor = (function () {
       if (ek) ws.set(r, 8, (b.ekskul || []).map(function (x) { return x.nama + (x.ket ? ' (' + x.ket + ')' : ''); }).join(', ') || '-', { garis: true, wrap: true }); r++; });
     return buatXLSX([ws]);
   }
+  /* Daftar hadir per mapel: lembar 1 = siswa × pertemuan, lembar 2 = daftar pertemuan (tanggal & materi). */
+  function absenMapelXLSX(d, set) {
+    var P = d.pertemuan, nP = P.length, nk = 3 + nP + 5, ws = new Lembar('Daftar Hadir'), KODE = ['H', 'S', 'I', 'A'];
+    var hariTgl = function (iso, panjang) { var t = new Date(String(iso).slice(0, 10) + 'T00:00:00'); return isNaN(t) ? String(iso || '') : t.toLocaleDateString('id-ID', panjang ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { day: '2-digit', month: '2-digit' }); };
+    ws.cetak.orientasi = 'landscape'; ws.lebar = [5, 12, 30].concat(P.map(function () { return 6.5; })).concat([5.5, 5.5, 5.5, 5.5, 9]);
+    var r = kepalaLaporan(ws, 'DAFTAR HADIR SISWA · ' + String(d.mapel.nama).toUpperCase(), [set.NAMA_SEKOLAH, 'Kelas ' + d.kelas + ' · Tahun Pelajaran ' + d.periode.tahun + ' · Semester ' + d.periode.semester, 'Guru pengampu: ' + ((d.pengajar || []).join(', ') || '-')], nk);
+    var kp = { garis: true, b: true, al: 'c', isi: 'EAF1FF', wrap: true }, kpH = { garis: true, b: true, al: 'c', isi: 'D1FAE5', wrap: true };
+    ws.kotak(r, 0, r + 1, 0, 'No', kp); ws.kotak(r, 1, r + 1, 1, 'NIS', kp); ws.kotak(r, 2, r + 1, 2, 'Nama Siswa', kp);
+    if (nP) ws.kotak(r, 3, r, 2 + nP, 'Pertemuan ke- (tanggal)', kp);
+    ws.kotak(r, 3 + nP, r, 6 + nP, 'Jumlah', kpH); ws.kotak(r, 7 + nP, r + 1, 7 + nP, '% Hadir', kpH);
+    P.forEach(function (p, i) { ws.set(r + 1, 3 + i, p.ke + '\n' + hariTgl(p.tanggal), kp); });
+    KODE.forEach(function (k, i) { ws.set(r + 1, 3 + nP + i, k, kpH); });
+    ws.tinggi[r + 1] = 30; r += 2; ws.beku = [r, 3];
+    var c = { garis: true, al: 'c' }, WARNA = { S: '1D4ED8', I: 'B45309', A: 'DC2626' };
+    d.siswa.forEach(function (s, i) {
+      ws.set(r, 0, s.keluar ? '-' : s.no, c); ws.set(r, 1, String(s.nis || ''), { garis: true }); ws.set(r, 2, s.nama + (s.keluar ? ' (pindah)' : ''), { garis: true });
+      P.forEach(function (p, j) { var v = p.hadir[s.nisn] || ''; ws.set(r, 3 + j, v, v && v !== 'H' ? { garis: true, al: 'c', b: true, warna: WARNA[v] } : c); });
+      KODE.forEach(function (k, j) { ws.set(r, 3 + nP + j, s.rekap[k], c); });
+      ws.set(r, 7 + nP, s.persen === null ? '-' : s.persen, s.persen !== null && s.persen < d.batas ? { garis: true, al: 'c', b: true, warna: 'DC2626' } : { garis: true, al: 'c', b: true });
+      r++;
+    });
+    var kaki = { garis: true, b: true, al: 'c', isi: 'F1F5F9' };
+    ws.kotak(r, 0, r, 2, 'Jumlah hadir per pertemuan', { garis: true, b: true, al: 'r', isi: 'F1F5F9' });
+    P.forEach(function (p, j) { ws.set(r, 3 + j, p.jumlah.H, kaki); });
+    for (var j = 0; j < 5; j++) ws.set(r, 3 + nP + j, j === 4 ? (d.ringkas.persen === null ? '-' : d.ringkas.persen) : '', kaki);
+    r += 2;
+    ws.kotak(r, 0, r, nk - 1, 'Keterangan: H = Hadir, S = Sakit, I = Izin, A = Alpa (tanpa keterangan). % Hadir = jumlah H dibagi pertemuan yang tercatat. Batas perhatian ' + d.batas + '%.', { sz: 9, warna: '475569' });
+    var w2 = new Lembar('Daftar Pertemuan'); w2.lebar = [6, 30, 44, 8, 8, 8, 8, 26];
+    var r2 = kepalaLaporan(w2, 'DAFTAR PERTEMUAN · ' + String(d.mapel.nama).toUpperCase() + ' · ' + d.kelas, [set.NAMA_SEKOLAH, 'Tahun Pelajaran ' + d.periode.tahun + ' · Semester ' + d.periode.semester], 8);
+    ['Ke', 'Hari, Tanggal', 'Materi / Kegiatan', 'Hadir', 'Sakit', 'Izin', 'Alpa', 'Dicatat oleh'].forEach(function (t, i) { w2.set(r2, i, t, kp); }); r2++; w2.beku = [r2, 0];
+    P.forEach(function (p) {
+      w2.set(r2, 0, p.ke, c); w2.set(r2, 1, hariTgl(p.tanggal, true), { garis: true }); w2.set(r2, 2, p.materi || '-', { garis: true, wrap: true });
+      KODE.forEach(function (k, j) { w2.set(r2, 3 + j, p.jumlah[k], c); }); w2.set(r2, 7, p.guru || '-', { garis: true }); r2++;
+    });
+    return buatXLSX([ws, w2]);
+  }
   function siswaXLSX(list) {
     var ws = new Lembar('Data Siswa'); ws.lebar = [6, 12, 15, 34, 6, 10, 14, 13, 11];
     var kp = { garis: true, b: true, al: 'c', isi: 'EAF1FF' }; ['NO', 'NIS', 'NISN', 'Nama Siswa', 'L/P', 'Jurusan', 'Kelas', 'Tahun Pelajaran', 'Status'].forEach(function (t, i) { ws.set(0, i, t, kp); }); ws.beku = [1, 0];
     list.forEach(function (s, i) { var r = i + 1, g = { garis: true }; ws.set(r, 0, s.no === '' ? i + 1 : Number(s.no) || s.no, { garis: true, al: 'c' }); ws.set(r, 1, String(s.nis), g); ws.set(r, 2, s.nisn && s.nisn !== s.nis ? String(s.nisn) : "", g); ws.set(r, 3, s.nama, g); ws.set(r, 4, s.jk, { garis: true, al: 'c' }); ws.set(r, 5, s.jurusan, g); ws.set(r, 6, s.kelas, g); ws.set(r, 7, s.tahun, g); ws.set(r, 8, s.aktif || 'Aktif', g); });
     return buatXLSX([ws]);
   }
-  return { zip: zip, b64: b64, crc32: crc32, PDF: PDF, buatXLSX: buatXLSX, Lembar: Lembar, raportHTML: raportHTML, raportPDF: raportPDF, sampulHTML: sampulHTML, sampulPDF: sampulPDF, raportXLSX: raportXLSX, stsHTML: stsHTML, stsPDF: stsPDF, stsXLSX: stsXLSX, stsLegerXLSX: stsLegerXLSX, legerXLSX: legerXLSX, peringkatXLSX: peringkatXLSX, absensiXLSX: absensiXLSX, siswaXLSX: siswaXLSX };
+  return { zip: zip, b64: b64, crc32: crc32, PDF: PDF, buatXLSX: buatXLSX, Lembar: Lembar, raportHTML: raportHTML, raportPDF: raportPDF, sampulHTML: sampulHTML, sampulPDF: sampulPDF, raportXLSX: raportXLSX, stsHTML: stsHTML, stsPDF: stsPDF, stsXLSX: stsXLSX, stsLegerXLSX: stsLegerXLSX, legerXLSX: legerXLSX, peringkatXLSX: peringkatXLSX, absensiXLSX: absensiXLSX, absenMapelXLSX: absenMapelXLSX, siswaXLSX: siswaXLSX };
 })();
