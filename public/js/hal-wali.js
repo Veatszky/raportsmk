@@ -263,7 +263,7 @@ Router.daftar('raport', {
       var status = function (z) { return z.status === 'terbit' ? 'terbit' : z.siap ? 'siap' : 'belum'; };
       var nSiap = d.siswa.filter(function (z) { return z.siap && z.status !== 'terbit'; }).length, nTerbit = d.siswa.filter(function (z) { return z.status === 'terbit'; }).length;
       var daftar = function () { var f = d.siswa.filter(function (z) { return !cari || z.nama.toLowerCase().indexOf(cari) >= 0 || String(z.nis).indexOf(cari) >= 0 || String(z.nisn).indexOf(cari) >= 0; }); return f.map(function (z) { return '<button data-aksi="pilih" data-n="' + esc(z.nisn) + '" class="' + (s && z.nisn === s.nisn ? 'aktif' : '') + '"><b>' + esc(z.nama) + '</b>' + lencanaStatus(status(z)) + '<small>' + esc(z.nis) + ' • ' + esc(z.kelas) + '</small></button>'; }).join('') || '<div class="redup" style="padding:16px">Tidak ada siswa.</div>'; };
-      var admin = Sesi.punya('admin');
+      var admin = Sesi.punya('admin'), rp = s ? Ekspor.raportSVG(d, s) : null;   /* halaman raport persis seperti PDF */
       ctx.el.innerHTML = judulHal('Cetak Raport SAS', 'Pratinjau, unduh, dan cetak raport Sumatif Akhir Semester ' + esc(d.periode.semester + ' ' + d.periode.tahun),
         '<button class="btn" data-aksi="kelasXlsx">' + ikon('grid_on', 'k') + ' Excel 1 kelas</button><button class="btn" data-aksi="kelasPdf">' + ikon('picture_as_pdf', 'k') + ' PDF 1 kelas</button>') +
         filterKelas(st, x) +
@@ -272,7 +272,7 @@ Router.daftar('raport', {
           (d.bisaTerbit && s.status === 'terbit' && admin ? '<button class="btn bahaya" data-aksi="buka">' + ikon('lock_open', 'k') + ' Buka kunci</button>' : '') + '</div>' +
           '<div class="lembar-wadah">' + (!s.siap && s.status !== 'terbit' ? '<div class="kurang"><b>' + ikon('warning', 'k') + ' Raport belum lengkap</b><ul>' + s.kurang.slice(0, 8).map(function (k) { return '<li>' + esc(k) + '</li>'; }).join('') + (s.kurang.length > 8 ? '<li>dan ' + (s.kurang.length - 8) + ' lainnya</li>' : '') + '</ul></div>' : '') +
           (s.status === 'terbit' ? '<div class="catatan hijau" style="max-width:794px;margin:0 auto 16px">' + ikon('lock') + '<span>Diterbitkan ' + esc(fmt.waktu(s.terbit)) + '. Nilai siswa ini terkunci' + (s.pdf ? ' dan PDF tersimpan di arsip Google Drive' : '') + '.</span></div>' : '') +
-          Ekspor.raportHTML(d, s) + '</div></div></div>' : '<div class="kartu">' + kosong('Belum ada siswa di kelas ini', '', 'group') + '</div>');
+          halRaport(rp) + '</div></div></div>' : '<div class="kartu">' + kosong('Belum ada siswa di kelas ini', '', 'group') + '</div>');
       pasangFilterKelas(ctx, 'raport'); requestAnimationFrame(function () { pasKertas(ctx.el); });
       var nm = function (z, ext) { return namaBerkas('Raport ' + z.nama + ' ' + z.kelas + ' ' + d.periode.tahun.replace('/', '-') + ' ' + d.periode.semester) + '.' + ext; };
       var nmKelas = function (ext) { return namaBerkas('Raport Kelas ' + d.kelas + ' ' + d.periode.tahun.replace('/', '-') + ' ' + d.periode.semester) + '.' + ext; };
@@ -280,7 +280,7 @@ Router.daftar('raport', {
       ctx.aksi('pilih', function (e, t) { st.nisn = t.dataset.n; Router.ke('raport', { periode: st.periode, kelas: st.kelas, nisn: t.dataset.n }, true); });
       ctx.aksi('xlsx', function (e, b) { b.classList.add('memuat'); setTimeout(function () { unduhBerkas(nm(s, 'xlsx'), Ekspor.raportXLSX(d, [s]), MIME_XLSX); b.classList.remove('memuat'); toast('Raport Excel diunduh.'); }, 20); });
       ctx.aksi('pdf', function (e, b) { b.classList.add('memuat'); setTimeout(function () { unduhBerkas(nm(s, 'pdf'), Ekspor.raportPDF(d, [s]), 'application/pdf'); b.classList.remove('memuat'); toast('Raport PDF diunduh.'); }, 20); });
-      ctx.aksi('cetak', function () { window.print(); });
+      ctx.aksi('cetak', function () { if (rp) CetakF4.cetak(rp.hal.map(function (g) { return '<div class="hal-svg">' + g + '</div>'; }).join(''), { kertas: rp.kertas, judul: 'Raport ' + s.nama }); });
       ctx.aksi('kelasXlsx', function (e, b) { b.classList.add('memuat'); setTimeout(function () { unduhBerkas(nmKelas('xlsx'), Ekspor.raportXLSX(d, d.siswa), MIME_XLSX); b.classList.remove('memuat'); toast(d.siswa.length + ' raport (1 sheet per siswa) diunduh.'); }, 20); });
       ctx.aksi('kelasPdf', function (e, b) { b.classList.add('memuat'); setTimeout(function () { unduhBerkas(nmKelas('pdf'), Ekspor.raportPDF(d, d.siswa), 'application/pdf'); b.classList.remove('memuat'); toast(d.siswa.length + ' raport dalam 1 PDF diunduh.'); }, 20); });
       ctx.aksi('buka', function () {
@@ -293,6 +293,12 @@ Router.daftar('raport', {
 });
 
 
+/* Pratinjau raport SAS: halaman SVG yang sama dengan PDF dan hasil cetak (selalu muat 2 halaman) */
+function halRaport(rp) {
+  return '<div class="rp-hal">' + rp.hal.map(function (g, i) { return '<div class="kertas rp-svg" style="aspect-ratio:' + rp.w + ' / ' + rp.h + '" aria-label="Halaman ' + (i + 1) + ' dari ' + rp.hal.length + '">' + g + '</div>'; }).join('') +
+    '<p class="rp-ket">' + rp.hal.length + ' halaman · kertas ' + esc(rp.kertas) + ' · sama dengan hasil Unduh PDF dan Cetak</p></div>';
+}
+
 /* ---------- CETAK SAMPUL (cover raport per siswa, F4 215 x 330 mm) */
 var CetakF4 = {                                   // dicetak lewat bingkai tersembunyi: hanya lembar kertas, tanpa halaman kosong
   KERTAS: { A4: ['210mm', '297mm'], F4: ['215mm', '330mm'], LEGAL: ['215.9mm', '355.6mm'] },
@@ -301,13 +307,19 @@ var CetakF4 = {                                   // dicetak lewat bingkai terse
     var css = $('link[rel=stylesheet][href*="style.css"]'), href = css ? css.href : 'css/style.css';
     return '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>' + esc(o.judul || 'Sampul Raport') + '</title><link rel="stylesheet" href="' + esc(href) + '">' +
       '<style>@page { size: ' + w + ' ' + h + '; margin: 0; } html, body { margin: 0; padding: 0; background: #fff; } .kertas.sampul { width: ' + w + '; max-width: none; height: calc(' + h + ' - 0.5mm); aspect-ratio: auto; margin: 0; border: 0; box-shadow: none; break-after: page; }' +
-      ' .kertas.sts { width: ' + w + '; max-width: none; margin: 0; border: 0; box-shadow: none; break-after: page; }</style></head><body>' + html + '</body></html>';
+      ' .kertas.sts { width: ' + w + '; max-width: none; margin: 0; border: 0; box-shadow: none; break-after: page; }' +
+      ' .hal-svg { width: ' + w + '; height: calc(' + h + ' - 0.6mm); margin: 0; overflow: hidden; break-after: page; page-break-after: always; } .hal-svg:last-child { break-after: auto; page-break-after: auto; } .hal-svg svg { display: block; width: 100%; height: 100%; } .hal-svg, .hal-svg * { visibility: visible; }</style></head><body>' + html + '</body></html>';
   },
   cetak: function (html, o) {
     var f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
     document.body.appendChild(f);
-    var buang = function () { setTimeout(function () { if (f.parentNode) f.remove(); }, 1000); };
-    f.onload = function () { setTimeout(function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Gagal membuka dialog cetak. Gunakan Unduh PDF.', 'galat'); } buang(); }, 150); };
+    /* bingkai dibuang sesudah dialog cetak ditutup (Firefox membuka dialog tanpa menunggu), paling lambat 2 menit */
+    var sudah = false, buang = function () { if (sudah) return; sudah = true; setTimeout(function () { if (f.parentNode) f.remove(); }, 500); };
+    f.onload = function () {
+      try { f.contentWindow.addEventListener('afterprint', buang); } catch (e) { }
+      setTimeout(function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Gagal membuka dialog cetak. Gunakan Unduh PDF.', 'galat'); buang(); } }, 350);
+      setTimeout(buang, 120000);
+    };
     var d = f.contentDocument; d.open(); d.write(this.dok(html, o)); d.close();
   }
 };

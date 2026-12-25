@@ -921,3 +921,15 @@ table.data.ab-matriks tr.ab-grup:hover td { background: var(--lembut); }
 .ab-ikut input { width: 18px; height: 18px; margin: 0; accent-color: var(--biru); cursor: pointer; }
 .ab-kel.mati .ab-baris { opacity: .45; }
 .ab-kel.mati .ab-kel-kepala small { color: var(--oranye-tua); font-weight: 600; }
+
+/* ---------- v1.17.3 · pratinjau raport SAS berupa halaman yang sama dengan PDF (maks. 2 halaman) */
+.rp-hal { max-width: 794px; margin: 0 auto; }
+.kertas.rp-svg { width: 100%; max-width: 794px; padding: 0 !important; margin: 0 auto 18px; zoom: 1 !important; overflow: hidden; background: #fff; }
+.kertas.rp-svg svg { display: block; width: 100%; height: 100%; }
+.rp-ket { text-align: center; font-size: 12.5px; color: var(--teks-2); margin: -4px 0 4px; }
+.rp-t .cp { text-align: justify; }
+@media print {
+  .rp-hal { visibility: visible; position: absolute; left: 0; top: 0; width: 100%; max-width: none; }
+  .rp-hal .kertas.rp-svg { position: static; width: 100%; margin: 0; border: 0; box-shadow: none; break-after: page; }
+  .rp-hal .kertas.rp-svg:last-of-type { break-after: auto; } .rp-ket { display: none; }
+}
