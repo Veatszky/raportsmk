@@ -1021,3 +1021,13 @@ table.data.ab-matriks tr.ab-grup:hover td { background: var(--lembut); }
 .tr-grup-hp { padding: 10px 16px 8px; font-weight: 700; font-size: 13.5px; color: var(--biru-tua); background: var(--kepala-tabel); border-bottom: 1px solid var(--garis); display: flex; gap: 8px; align-items: baseline; }
 .nilai-hp .tr-grup-hp { border-radius: 12px; border: 1px solid var(--garis); margin: 6px 0 2px; }
 .in-tr[data-f="tanggalLahir"] { min-width: 180px; }
+
+/* v1.18.4 · periode terkunci di menu guru mapel (admin mengubahnya di Pengaturan) */
+.lbl.per-lbl { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.per-lbl > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.per-ubah { display: inline-flex; align-items: center; gap: 3px; flex: none; font-size: 12.5px; font-weight: 700; line-height: 1; color: var(--biru); text-decoration: none; padding: 2px 6px; margin: -2px -6px -2px 0; border-radius: 6px; cursor: pointer; }
+.per-ubah .ik { width: 14px; height: 14px; }
+.per-ubah:hover { background: var(--biru-muda); }
+.input.terkunci.ab-kunci .ab-aktif { flex: none; }
+.per-pil { display: inline-flex; align-items: center; gap: 6px; }
+.per-pil .per-ubah { margin: 0 -4px 0 2px; }

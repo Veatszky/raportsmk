@@ -11,6 +11,14 @@ function hitungNA(r, b) {                                  // sama dengan CC.hit
 }
 function bacaNilai(s) { s = String(s).trim().replace(',', '.'); if (s === '') return { v: null, ok: true }; var n = Number(s); return { v: n, ok: !isNaN(n) && n >= 0 && n <= 100 && /^\d{1,3}(\.\d{1,2})?$/.test(s) }; }
 
+/* Menu guru mapel (Input Nilai STS/SAS, Capaian, Absensi) selalu memakai tahun pelajaran & semester aktif.
+   Periode tidak bisa dipilih di sini, juga oleh akun admin; admin mengubahnya di Pengaturan > Umum. */
+function bidangPeriodeKunci(per, label) {
+  var admin = Sesi.punya('admin');
+  return '<div class="bidang"><span class="lbl per-lbl"><span>' + esc(label || 'Tahun Pelajaran · Semester') + '</span>' + (admin ? '<a class="per-ubah" href="#/pengaturan?tab=umum" title="Ubah tahun pelajaran & semester aktif di Pengaturan">' + ikon('settings', 'k') + 'Ubah</a>' : '') + '</span>' +
+    '<div class="input terkunci ab-kunci" title="' + (admin ? 'Semester aktif. Ubah lewat Pengaturan > Umum.' : 'Semester aktif diatur oleh admin') + '">' + ikon('lock', 'k') + '<span>' + esc(per.tahun + ' · ' + per.semester) + '</span><span class="ab-aktif">aktif</span></div></div>';
+}
+
 /* Input Nilai dipakai dua menu yang membaca baris nilai yang sama:
    - STS/UTS ('sts-nilai'): kolom UH & Tugas milik STS (bisa ditambah/dihapus, 1–6 kolom) dan nilai STS.
    - SAS/UAS ('nilai'): kolom milik STS tampil terkunci; guru menambah UH/Tugas lanjutan, mengisi SAS, dan mengatur bobot. */
@@ -19,7 +27,7 @@ var JUDUL = sts ? 'Input Nilai STS' : 'Input Nilai SAS';
 Router.daftar(id, {
   judul: JUDUL, kerangka: 'tabel',
   param: function (q) {
-    var st = HST[id] || {}, admin = Sesi.punya('admin'), per = Pilih.periodeDari(admin ? (q.periode || st.periode) : ''), kelasL = Pilih.kelasNilai(per.tahun);
+    var st = HST[id] || {}, admin = Sesi.punya('admin'), per = Pilih.periodeDari(''), kelasL = Pilih.kelasNilai(per.tahun);
     if (sts) kelasL = kelasL.filter(function (n) { return adaSts(n, per.semester); });   /* XII semester Genap tidak ada STS */
     var ajar = App.boot.ajar.filter(function (a) { return kelasL.indexOf(a.kelas) >= 0; });   // guru: buka kelas-mapel yang diampu lebih dulu
     var tk = {}; kelasL.forEach(function (n) { var t = tingkatDariNama(n); if (t) tk[t] = 1; });
@@ -42,13 +50,13 @@ Router.daftar(id, {
     var x = this.param(ctx.q), st = ctx.st;
     st.periode = Pilih.periodeNilai(x.per); st.kelas = x.kelas; st.mapel = x.mapel;
     var filter = '<div class="kartu" style="margin-bottom:20px"><div class="filter">' +
-      (x.admin ? bidang({ nama: 'periode', label: 'Tahun Pelajaran · Semester', jenis: 'select', opsi: Pilih.opsiPeriode(st.periode) }) : '<div class="bidang"><span class="lbl">Tahun Pelajaran · Semester</span><div class="input terkunci" title="Diatur oleh admin">' + ikon('lock', 'k') + ' ' + esc(x.per.tahun + ' · ' + x.per.semester) + '</div></div>') +
+      bidangPeriodeKunci(x.per) +
       bidang({ nama: 'kelas', label: 'Kelas', jenis: 'select', opsi: x.kelasL.length ? Pilih.opsi(x.kelasOpsi, x.kelas) : '<option>Tidak ada kelas</option>' }) +
       bidang({ nama: 'mapel', label: 'Mata Pelajaran', jenis: 'select', lebar: 'span 2', opsi: x.mapelL.length ? opsiMapel(x.mapelL, x.mapel, sts) : '<option>Tidak ada mapel ' + (sts ? 'STS' : 'SAS') + '</option>' }) + '</div></div>';
     var pasangFilter = function () {
       ctx.on('change', '.filter select', function (e, t) {
-        var q = { periode: st.periode, kelas: st.kelas, mapel: st.mapel }; q[t.name] = t.value;   /* ganti kelas: mapel yang sedang dipilih tetap dipertahankan bila ada di kelas baru */
-        if (t.name === 'periode') st.periode = t.value; Router.ke(id, q);
+        var q = { kelas: st.kelas, mapel: st.mapel }; q[t.name] = t.value;   /* ganti kelas: mapel yang sedang dipilih tetap dipertahankan bila ada di kelas baru */
+        Router.ke(id, q);
       });
     };
     if (!x.kelas || !x.mapel) {
@@ -98,7 +106,7 @@ Router.daftar(id, {
           : '<small class="redup">Berbeda antar kelas. Buka Atur Bobot untuk menyamakan.</small>') +
         (bisa ? '<button class="btn kecil" data-aksi="bobot">' + ikon('edit', 'k') + ' Atur Bobot</button>' : '') + '</div>';
       var stsKosong = d.baris.length > 0 && d.baris.every(function (b) { return b.uts === null || b.uts === undefined; });
-      var tautanSts = '<a class="tautan-sts" href="' + Router.url('sts-nilai', { periode: (ctx.q && ctx.q.periode) || '', kelas: x.kelas, mapel: d.mapel.kode }) + '">Buka Input Nilai STS ' + ikon('arrow_forward', 'k') + '</a>';
+      var tautanSts = '<a class="tautan-sts" href="' + Router.url('sts-nilai', { kelas: x.kelas, mapel: d.mapel.kode }) + '">Buka Input Nilai STS ' + ikon('arrow_forward', 'k') + '</a>';
       var rentangKol = function (l, n) { return l + ' 1' + (n > 1 ? '–' + n : ''); };
       var catatanRk = rangkumV ? '<div class="catatan rangkum">' + ikon('stacks') + '<span>Kolom bergembok (' + [rentangKol('Tugas', kunciM.tugas), rentangKol('UH', kunciM.uh), 'STS'].join(', ') + ') terisi otomatis dari <b>rata-rata ' + sumberRk.length + ' sub mapel STS</b> (dibulatkan). Bila guru sub mapel menambah kolom UH atau Tugas di STS, kolom di sini ikut bertambah.' + (bisa ? ' Isi kolom <b>SAS</b>. Untuk nilai tambahan, tekan <b>+ Kolom Tugas</b> atau <b>+ Kolom UH</b>; kolom tambahan bisa diisi dan dihapus di sini.' : '') +
         '<span class="sumber-rk">' + sumberRk.map(function (q) { var penuh = q.total > 0 && q.terisi >= q.total; return '<span class="chip-rk' + (penuh ? ' penuh' : '') + '" title="Nilai STS terisi ' + q.terisi + ' dari ' + q.total + ' siswa">' + (penuh ? ikon('check_circle', 'k') : '') + '<span>' + esc(q.nama) + '</span><b>' + q.terisi + '/' + q.total + '</b></span>'; }).join('') + '</span></span></div>' : '';
@@ -295,7 +303,7 @@ halNilai('sts-nilai', true);
    ===================================================================== */
 Router.daftar('capaian', {
   judul: 'Capaian Pembelajaran', kerangka: 'md',
-  param: function (q) { var st = HST.capaian || {}, per = Pilih.periodeDari(Sesi.punya('admin') ? (q.periode || st.periode) : ''); return { per: per, payload: { tahun: per.tahun, semester: per.semester } }; },
+  param: function (q) { var st = HST.capaian || {}, per = Pilih.periodeDari(''); return { per: per, payload: { tahun: per.tahun, semester: per.semester } }; },
   muat: function (q) { return [['cp.daftar', this.param(q).payload]]; },
   render: function (ctx) {
     var x = this.param(ctx.q), st = ctx.st; st.periode = Pilih.periodeNilai(x.per);
@@ -341,7 +349,7 @@ Router.daftar('capaian', {
         ctx.nanti(function () { var l = $('#listCP', ctx.el); if (l && st.gulirCP) { l.scrollTop = st.gulirCP; var on = $('.aktif', l); if (on && (on.offsetTop < l.scrollTop || on.offsetTop > l.scrollTop + l.clientHeight - 40)) l.scrollTop = Math.max(0, on.offsetTop - 60); } });
       }
       ctx.el.innerHTML = '<div class="cp-judul"><div><h1>Capaian Pembelajaran</h1><p class="redup">' + terisi + ' dari ' + items.length + ' mapel sudah terisi</p></div>' +
-        (Sesi.punya('admin') ? '<label class="cp-periode">Semester<select class="input" name="periode">' + Pilih.opsiPeriode(st.periode) + '</select></label>' : '<span class="pil" title="Diatur oleh admin">' + ikon('lock', 'k') + ' ' + esc(x.per.tahun + ' · ' + x.per.semester) + '</span>') + '</div>' +
+        '<span class="pil per-pil" title="' + (Sesi.punya('admin') ? 'Semester aktif. Ubah di Pengaturan > Umum.' : 'Semester aktif diatur oleh admin') + '">' + ikon('lock', 'k') + ' ' + esc(x.per.tahun + ' · ' + x.per.semester) + ' <span class="ab-aktif">aktif</span>' + (Sesi.punya('admin') ? '<a class="per-ubah" href="#/pengaturan?tab=umum">Ubah</a>' : '') + '</span></div>' +
         (items.length ? '<div class="md cp-tata"><div class="kartu cp-daftar">' +
           '<div class="input-ikon">' + ikon('search') + '<input class="input" id="cariCP" placeholder="Cari mapel atau kelas…" value="' + esc(cari) + '"></div>' + saringan() +
           '<div class="daftar-pilih" id="listCP">' + daftar() + '</div></div>' + editor + '</div>'
@@ -357,10 +365,9 @@ Router.daftar('capaian', {
       Router.penjaga = function () { var ta = $('#taCP', ctx.el); var fs = $('[name=fase]', ctx.el); return (ta && ta.value !== awal) || (fs && fs.value.trim().toUpperCase() !== String(faseAwal).toUpperCase()) ? 'Perubahan capaian belum disimpan. Tinggalkan?' : null; };
       ctx.on('input', '#taCP', function (e, t) { perbarui(t.value); });
       ctx.on('input', '#cariCP', debounce(function (e) { cari = st.cari = $('#cariCP', ctx.el).value; $('#listCP', ctx.el).innerHTML = daftar(); }, 60));
-      ctx.on('change', 'select[name="periode"]', function (e, t) { Router.cekPenjaga().then(function (ok) { if (ok) { st.periode = t.value; Router.ke('capaian', { periode: t.value }); } }); });
       var buka = function (kunci) {
         var k = kunci.split('|'), lst = $('#listCP', ctx.el); st.pilih = kunci; st.gulirCP = lst ? lst.scrollTop : 0; Router.penjaga = null;
-        history.replaceState(null, '', Router.url('capaian', { periode: ctx.q.periode, mapel: k[0], tingkat: k[1] }));
+        history.replaceState(null, '', Router.url('capaian', { mapel: k[0], tingkat: k[1] }));
         Router.tampilkan({ diam: true });
         if (window.innerWidth < 1024) setTimeout(function () { var ed = $('#editorCP'); if (ed) ed.scrollIntoView({ behavior: 'smooth' }); }, 60);
       };
@@ -404,13 +411,10 @@ function batangHadir(j) {
 Router.daftar('absen-mapel', {
   judul: 'Absensi Mapel', kerangka: 'tabel',
   /* Kelas dipilih per tingkat (Kelas X / XI / XII): semua rombel yang diampu di tingkat itu digabung.
-     Semester mengikuti semester aktif yang diatur admin; hanya admin yang bisa melihat semester lain. */
+     Tahun pelajaran & semester selalu yang aktif (diatur admin di Pengaturan), untuk semua peran. */
   param: function (q) {
     var st = HST['absen-mapel'] || {}, admin = Sesi.punya('admin'), bp = App.boot.periode, tahunL = [bp.tahun];
-    if (admin) bp.daftar.forEach(function (p) { if (tahunL.indexOf(p.tahun) < 0) tahunL.push(p.tahun); });
-    var tahun = tahunL.indexOf(q.tahun) >= 0 ? q.tahun : tahunL.indexOf(st.tahun) >= 0 ? st.tahun : bp.tahun, kini = tahun === bp.tahun;
-    var sah = function (s) { return /^(Ganjil|Genap)$/.test(s || ''); };
-    var smt = !admin ? bp.semester : sah(q.semester) ? q.semester : sah(st.semester) ? st.semester : bp.semester;
+    var tahun = bp.tahun, kini = true, smt = bp.semester;
     var tk = function (n) { return Pilih.tingkat(n); };
     /* kelas yang tidak ada lagi atau belum punya siswa tidak ditawarkan */
     var kelasL = Pilih.kelasNilai(tahun).filter(function (n) { if (!kini) return true; var k = Pilih.kelasInfo(n); return k && k.siswa !== 0; });
@@ -440,22 +444,13 @@ Router.daftar('absen-mapel', {
       var r = x.perT[t], l = 'Kelas ' + t + (r.length > 1 ? ' · ' + (r.length > 3 ? r.length + ' rombel' : r.join(', ')) : r[0] && r[0] !== t ? ' · ' + r[0] : '');
       return '<option value="' + t + '"' + (t === x.tingkat ? ' selected' : '') + '>' + esc(l) + '</option>';
     }).join('');
-    var periodeEl;
-    if (x.admin) {
-      periodeEl = (x.tahunL.length > 1 ? bidang({ nama: 'tahun', label: 'Tahun Pelajaran', jenis: 'select', opsi: Pilih.opsi(x.tahunL, x.tahun) }) : '<div class="bidang ab-thn"><span class="lbl">Tahun Pelajaran</span><div class="input terkunci" title="Diatur oleh admin">' + ikon('lock', 'k') + ' ' + esc(x.tahun) + '</div></div>') +
-        '<div class="bidang"><span class="lbl">Semester</span><div class="segmen ab-sem" role="tablist" aria-label="Semester">' + ['Ganjil', 'Genap'].map(function (s) {
-          var on = s === x.smt; return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'aktif' : '') + '" data-aksi="semester" data-s="' + s + '">' + ikon('calendar_month', 'k') + s + (x.tahun === bp.tahun && s === bp.semester ? '<span class="ab-aktif">aktif</span>' : '') + '</button>';
-        }).join('') + '</div></div>';
-    } else {
-      periodeEl = '<div class="bidang"><span class="lbl">Tahun Pelajaran · Semester</span><div class="input terkunci ab-kunci" title="Semester aktif diatur oleh admin">' + ikon('lock', 'k') + '<span>' + esc(x.tahun + ' · ' + x.smt) + '</span><span class="ab-aktif">aktif</span></div></div>';
-    }
-    var filterAtas = '<div class="kartu ab-filter' + (x.admin ? '' : ' ab-3') + '"><div class="filter">' + periodeEl +
+    var periodeEl = bidangPeriodeKunci({ tahun: x.tahun, semester: x.smt });
+    var filterAtas = '<div class="kartu ab-filter ab-3"><div class="filter">' + periodeEl +
       bidang({ nama: 'tingkat', label: 'Kelas', jenis: 'select', opsi: opsiT || '<option>Tidak ada kelas</option>' }) +
       bidang({ nama: 'mapel', label: 'Mata Pelajaran', jenis: 'select', opsi: x.mapelL.length ? opsiM() : '<option>Tidak ada mapel</option>' }) + '</div>';
     var filter = function (rombelInfo) { return filterAtas + (rombelInfo || '') + '</div>'; };
-    var ke = function (q) { Router.ke('absen-mapel', Object.assign({ tahun: st.tahun, semester: st.semester, tingkat: st.tingkat, mapel: st.mapel }, q)); };
+    var ke = function (q) { Router.ke('absen-mapel', Object.assign({ tingkat: st.tingkat, mapel: st.mapel }, q)); };
     ctx.on('change', '.ab-filter select', function (e, t) { var q = {}; q[t.name] = t.value; ke(q); });
-    ctx.aksi('semester', function (e, t) { if (t.dataset.s !== x.smt) ke({ semester: t.dataset.s }); });
     if (!x.tingkat || !x.mapel) {
       ctx.el.innerHTML = judulHal(JUDUL, SUB) + filter() + '<div class="kartu">' + kosong(x.tingkatL.length ? 'Belum ada mapel di kelas ini' : 'Belum ada kelas yang Anda ampu', 'Admin dapat mengatur penugasan mengajar di menu Mapel, Kelas &amp; Pengguna.', 'today') + '</div>';
       return;

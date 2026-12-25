@@ -8,7 +8,7 @@
    ===================================================================== */
 var CC = typeof CC === 'object' && CC ? CC : {};
 CC.A = CC.A || {};
-CC.VERSI = '1.18.3';
+CC.VERSI = '1.18.4';
 
 /* ---------- Skema tab (header baris 1). Tab ber-akhiran _P dibuat per periode. */
 CC.SKEMA = {
@@ -690,6 +690,8 @@ CC.A['cp.simpan'] = { roles: ['guru', 'admin'], tulis: true, fn: function (ctx, 
   return CC.env.kunci(function () {
     var per = CC.periode(p), thAktif = CC.periodeAktif().tahun, m = CC.mapelByKode(CC.str(p.mapel));
     if (!m) throw CC.galat('NOT_FOUND', 'Mata pelajaran tidak ditemukan.');
+    /* guru hanya menyimpan capaian semester aktif yang diatur admin; admin tetap bisa menyiapkan semester lain */
+    if (!per.aktif && !CC.punya(ctx.u, 'admin')) throw CC.galat('VALIDATION', 'Capaian hanya bisa diisi untuk semester aktif (' + CC.periodeAktif().tahun + ' ' + CC.periodeAktif().semester + '). Semester aktif diatur admin di Pengaturan.');
     if (!CC.punya(ctx.u, 'admin')) {   /* hak guru dicek dari penugasan tahun aktif */
       var kelasT = {}; CC.kelasTahun(thAktif).forEach(function (k) { kelasT[k.nama] = k.tingkat; });
       if (!CC.mengajar(ctx.u, thAktif).some(function (x) { return x.mapel === m.kode && kelasT[x.kelas] === p.tingkat; }))
