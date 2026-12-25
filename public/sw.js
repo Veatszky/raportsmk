@@ -1,8 +1,8 @@
 /* Service worker: aset statis cache-dulu + segarkan di latar; navigasi jaringan-dulu.
    API Google Apps Script TIDAK PERNAH di-cache. Naikkan VERSI setiap rilis. */
-var VERSI = 'eraport-1.17.3';
-var ASET = ['./', 'index.html', 'css/style.css?v=1.17.3', 'js/config.js?v=1.17.3', 'js/ikon.js?v=1.17.3', 'js/inti.js?v=1.17.3', 'js/hal-umum.js?v=1.17.3', 'js/hal-guru.js?v=1.17.3',
-  'js/hal-wali.js?v=1.17.3', 'js/hal-admin.js?v=1.17.3', 'js/ekspor.js?v=1.17.3', 'fonts/plus-jakarta-sans-latin-400-normal.woff2', 'fonts/plus-jakarta-sans-latin-500-normal.woff2',
+var VERSI = 'eraport-1.18.0';
+var ASET = ['./', 'index.html', 'css/style.css?v=1.18.0', 'js/config.js?v=1.18.0', 'js/ikon.js?v=1.18.0', 'js/inti.js?v=1.18.0', 'js/hal-umum.js?v=1.18.0', 'js/hal-guru.js?v=1.18.0',
+  'js/hal-wali.js?v=1.18.0', 'js/hal-admin.js?v=1.18.0', 'js/hal-transkrip.js?v=1.18.0', 'js/ekspor.js?v=1.18.0', 'fonts/plus-jakarta-sans-latin-400-normal.woff2', 'fonts/plus-jakarta-sans-latin-500-normal.woff2',
   'fonts/plus-jakarta-sans-latin-600-normal.woff2', 'fonts/plus-jakarta-sans-latin-700-normal.woff2', 'img/icon-192.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(VERSI).then(function (c) { return c.addAll(ASET); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (n) { return n !== VERSI; }).map(function (n) { return caches.delete(n); })); }).then(function () { return self.clients.claim(); })); });

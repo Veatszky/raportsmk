@@ -5,7 +5,7 @@
    Data demo adalah data contoh fiktif, bukan data siswa sungguhan.
    ===================================================================== */
 var Demo = (function () {
-  var KUNCI = 'eraport-demo-v7', st = null, siapP = null, simpanT = null;
+  var KUNCI = 'eraport-demo-v8', st = null, siapP = null, simpanT = null;
   function muatSkrip(src) { return new Promise(function (ok, gagal) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { gagal(new Error('Gagal memuat ' + src)); }; document.head.appendChild(s); }); }
   function hashTeks(s) { var h1 = 0x811c9dc5, h2 = 0x01000193; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822519) ^ (h2 >>> 13); } return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36); }
   function b64(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
@@ -46,7 +46,7 @@ var Demo = (function () {
     var d = CC.contohData(tahun, smt, 12), per = { kode: tahun.replace('/', '-') + '_' + smt };
     DB.pastikan('Nilai_' + per.kode, CC.SKEMA.Nilai_P); DB.pastikan('Raport_' + per.kode, CC.SKEMA.Raport_P); DB.pastikan('STS_' + per.kode, CC.SKEMA.STS_P); DB.pastikan('Absen_' + per.kode, CC.SKEMA.Absen_P);
     DB.insert('Mapel', d.mapel); DB.insert('Kelas', d.kelas); DB.insert('Pengguna', d.pengguna); DB.insert('Penugasan', d.penugasan); DB.insert('Siswa', d.siswa);
-    DB.insert('CapaianPembelajaran', d.cp); DB.insert('Agenda', d.agenda); DB.insert('Nilai_' + per.kode, d.nilai); DB.insert('Raport_' + per.kode, d.raport); DB.insert('STS_' + per.kode, d.sts); DB.insert('Absen_' + per.kode, d.absen);
+    DB.insert('CapaianPembelajaran', d.cp); DB.insert('Agenda', d.agenda); DB.insert('Nilai_' + per.kode, d.nilai); DB.insert('Raport_' + per.kode, d.raport); DB.insert('STS_' + per.kode, d.sts); DB.insert('Absen_' + per.kode, d.absen); DB.insert('Transkrip', d.transkrip);
     DB.insert('Pengaturan', [{ id: 'TAHUN_AKTIF', kunci: 'TAHUN_AKTIF', nilai: tahun }, { id: 'SEMESTER_AKTIF', kunci: 'SEMESTER_AKTIF', nilai: smt }, { id: 'BATAS_INPUT', kunci: 'BATAS_INPUT', nilai: d.batasInput },
       { id: 'TELP', kunci: 'TELP', nilai: '(021) 5467890' }, { id: 'WEBSITE', kunci: 'WEBSITE', nilai: 'www.smkmediainformatika.sch.id' }, { id: 'KEPSEK', kunci: 'KEPSEK', nilai: 'Drs. H. Ahmad Fauzi, M.Pd.' }, { id: 'NIP_KEPSEK', kunci: 'NIP_KEPSEK', nilai: '19680512 199403 1 008' }]);
     var salt = 'demo-salt'; d.pengguna.forEach(function (u) { st.rahasia['PW_' + u.id] = salt + '$' + CC.env.hashPass('demo12345', salt); });

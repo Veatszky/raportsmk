@@ -805,5 +805,107 @@ var Ekspor = (function () {
     list.forEach(function (s, i) { var r = i + 1, g = { garis: true }; ws.set(r, 0, s.no === '' ? i + 1 : Number(s.no) || s.no, { garis: true, al: 'c' }); ws.set(r, 1, String(s.nis), g); ws.set(r, 2, s.nisn && s.nisn !== s.nis ? String(s.nisn) : "", g); ws.set(r, 3, s.nama, g); ws.set(r, 4, s.jk, { garis: true, al: 'c' }); ws.set(r, 5, s.jurusan, g); ws.set(r, 6, s.kelas, g); ws.set(r, 7, s.tahun, g); ws.set(r, 8, s.aktif || 'Aktif', g); });
     return buatXLSX([ws]);
   }
-  return { zip: zip, b64: b64, crc32: crc32, PDF: PDF, buatXLSX: buatXLSX, Lembar: Lembar, raportHTML: raportHTML, raportPDF: raportPDF, raportSVG: raportSVG, sampulHTML: sampulHTML, sampulPDF: sampulPDF, raportXLSX: raportXLSX, stsHTML: stsHTML, stsPDF: stsPDF, stsXLSX: stsXLSX, stsLegerXLSX: stsLegerXLSX, legerXLSX: legerXLSX, peringkatXLSX: peringkatXLSX, absensiXLSX: absensiXLSX, absenMapelXLSX: absenMapelXLSX, siswaXLSX: siswaXLSX };
+  /* ---------------- TRANSKRIP NILAI kelas XII (F4 215 x 330 mm, 1 halaman per siswa, meniru contoh sekolah) */
+  var BULAN_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  function tglIndo(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m && +m[2] >= 1 && +m[2] <= 12 ? Number(m[3]) + ' ' + BULAN_ID[Number(m[2]) - 1] + ' ' + m[1] : ''; }
+  function isoHariIni() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function bulat2(n) { return Math.round((n + 1e-9) * 100) / 100; }
+  function koma2(n) { return n === null || n === undefined || isNaN(n) ? '-' : bulat2(n).toFixed(2).replace('.', ','); }
+  /* NILAI tiap mapel = Σ(bobot × nilai) ÷ Σ bobot, hanya semester yang terisi & berbobot > 0. Rata rata = rata-rata NILAI yang ada. */
+  function hitungTranskrip(d, s, bobot) {
+    bobot = bobot || d.bobot; var nilai = {}, smt = {}, isi = [];
+    d.mapel.forEach(function (m) {
+      var t = 0, w = 0, n = 0;
+      for (var j = 0; j < 6; j++) {
+        var v = s.nilai[j] ? s.nilai[j][m.kode] : undefined, b = Number(bobot[j]) || 0;
+        if (v === undefined || v === null || v === '' || isNaN(v)) continue;
+        n++; if (b > 0) { t += b * Number(v); w += b; }
+      }
+      nilai[m.kode] = w ? bulat2(t / w) : null; smt[m.kode] = n;
+      if (nilai[m.kode] !== null) isi.push(nilai[m.kode]);
+    });
+    return { nilai: nilai, smt: smt, terisi: isi.length, rata: isi.length ? bulat2(isi.reduce(function (a, b) { return a + b; }, 0) / isi.length) : null };
+  }
+  function kurangTranskrip(d, s) {
+    var k = [], h = hitungTranskrip(d, s), kosong = d.mapel.filter(function (m) { return h.nilai[m.kode] === null; }).map(function (m) { return m.nama; });
+    if (!s.tempatLahir || !s.tanggalLahir) k.push('Tempat dan tanggal lahir belum diisi (tab Data Siswa).');
+    if (!s.noIjazah) k.push('Nomor ijazah belum diisi (tab Data Siswa).');
+    if (!d.atur.tglLulus) k.push('Tanggal kelulusan belum diatur admin.');
+    if (kosong.length) k.push('Belum ada nilai: ' + kosong.join(', ') + '.');
+    return k;
+  }
+  function tataTranskrip(doc, d, daftar) {
+    var a = d.atur || {}, W = doc.w, L = 42, R = W - 38, cx = W / 2, rapi = function (t) { return String(t).trim(); };
+    var kop = String(a.kop || '').split('\n').map(rapi).filter(Boolean).slice(0, 4), alm = String(a.alamat || '').split('\n').map(rapi).filter(Boolean).slice(0, 3);
+    var pas = function (t, sz, b, maks, min) { while (sz > (min || 7) && doc.lebar(t, sz, b) > maks) sz -= 0.25; return sz; };
+    daftar.forEach(function (s) {
+      doc.halaman();
+      var h = hitungTranskrip(d, s), y = 41, lg = 74, x0 = a.logo ? L + lg + 12 : L, tcx = (x0 + R) / 2, maks = R - x0 - 2;
+      /* kop: logo kiri, baris tebal (yayasan, sekolah), alamat & kontak, garis ganda */
+      if (a.logo) doc.gambar(a.logo, L + 2, 31, lg, lg);
+      kop.forEach(function (t, i) { doc.teks(tcx, y + i * 18.6, t, { sz: pas(t, 14, 'hb', maks), b: 'hb', al: 'c' }); });
+      var yA = kop.length ? y + (kop.length - 1) * 18.6 + 17.5 : y;
+      alm.forEach(function (t, i) { doc.teks(tcx, yA + i * 11.6, t, { sz: pas(t, 8.8, 'h', maks), b: 'h', al: 'c' }); });
+      y = Math.max(alm.length ? yA + (alm.length - 1) * 11.6 + 11 : yA - 6, 31 + lg + 8);
+      doc.garis(L, y, R, y, 0.7); doc.garis(L, y + 3, R, y + 3, 2);
+      /* judul & nomor */
+      y += 30; doc.teks(cx, y, 'TRANSKRIP NILAI', { sz: 13.5, b: true, al: 'c', u: true });
+      var nomor = 'Nomor : ' + (s.noTranskrip || s.nomorOtomatis || '');
+      y += 18; doc.teks(cx, y, nomor, { sz: pas(nomor, 11, true, R - L), b: true, al: 'c' });
+      /* identitas */
+      var ttl = [s.tempatLahir, tglIndo(s.tanggalLahir)].filter(Boolean).join(', ');
+      var id = [['Satuan Pendidikan', a.satuan], ['Nomor Pokok Sekolah Nasional', a.npsn], ['Nama Siswa/I', s.nama], ['Tempat dan tanggal lahir', ttl], ['Nomor Induk Siswa Nasional', s.nisn],
+        ['Nomor Ijazah', s.noIjazah], ['Tanggal Kelulusan', tglIndo(a.tglLulus)], ['Program Keahlian', d.keahlian.program], ['Konsentrasi Keahlian', d.keahlian.konsentrasi]];
+      var xK = L + 187, xV = xK + 7;
+      y += 41;
+      id.forEach(function (r) { var v = String(r[1] || ''); doc.teks(L + 1, y, r[0], { sz: 11.5 }); doc.teks(xK, y, ':', { sz: 11.5 }); if (v) doc.teks(xV, y, v, { sz: pas(v, 11.5, false, R - xV) }); y += 18.3; });
+      /* tabel nilai */
+      var c0 = L, c1 = L + 31, c2 = R - 101, c3 = R, rh = 18.6, yT = y + 5.7, yy = yT, sz = 11.5, dy = 13.2;
+      var hl = function (yv, lw) { doc.garis(c0, yv, c3, yv, lw || 0.7); }, vl = function (x, y1, y2, lw) { doc.garis(x, y1, x, y2, lw || 0.7); };
+      hl(yy, 1);
+      doc.teks((c0 + c1) / 2, yy + 15, 'No', { sz: sz, b: true, al: 'c' }); doc.teks((c1 + c2) / 2, yy + 15, 'MATA PELAJARAN', { sz: sz, b: true, al: 'c' }); doc.teks((c2 + c3) / 2, yy + 15, 'NILAI', { sz: sz, b: true, al: 'c' });
+      vl(c1, yy, yy + 22); vl(c2, yy, yy + 22); yy += 22; hl(yy, 1.2);
+      ['A', 'B'].forEach(function (g) {
+        var judul = (d.kelompok || {})[g] || g;
+        doc.teks(c0 + 6, yy + dy, judul, { sz: pas(judul, sz, true, c2 - c0 - 10), b: true }); vl(c2, yy, yy + rh); yy += rh; hl(yy);
+        d.mapel.filter(function (m) { return m.kel === g; }).forEach(function (m, i) {
+          doc.teks((c0 + c1) / 2, yy + dy, String(i + 1), { sz: sz, al: 'c' }); doc.teks(c1 + 8, yy + dy, m.nama, { sz: pas(m.nama, sz, false, c2 - c1 - 14) });
+          doc.teks((c2 + c3) / 2, yy + dy, koma2(h.nilai[m.kode]), { sz: sz, al: 'c' });
+          vl(c1, yy, yy + rh); vl(c2, yy, yy + rh); yy += rh; hl(yy);
+        });
+      });
+      doc.teks((c0 + c2) / 2, yy + 14, 'Rata rata', { sz: sz, b: true, al: 'c' }); doc.teks((c2 + c3) / 2, yy + 14, koma2(h.rata), { sz: sz, b: true, al: 'c' });
+      vl(c2, yy, yy + 20); yy += 20; hl(yy, 1); vl(c0, yT, yy, 1); vl(c3, yT, yy, 1);
+      /* tanda tangan kepala sekolah + bingkai pas foto 3 x 4 cm (85 x 113 pt) */
+      var xs = L + 362, fw = 85.04, fh = 113.39, fx = L + 220, fy = yy + 18, tgl = (a.kota ? a.kota + ', ' : '') + tglIndo(a.tglCetak || isoHariIni());
+      doc.teks(xs, yy + 27, tgl, { sz: pas(tgl, 11.5, false, R - xs) }); doc.teks(xs, yy + 43, 'Kepala Sekolah,', { sz: 11.5 });
+      doc.kotak(fx, fy, fw, fh, { lw: 0.7 });
+      doc.teks(fx + fw / 2, fy + fh / 2 - 2, 'Pas Foto', { sz: 8, b: 'h', al: 'c', warna: '9CA3AF' }); doc.teks(fx + fw / 2, fy + fh / 2 + 9, '3 x 4', { sz: 8, b: 'h', al: 'c', warna: '9CA3AF' });
+      if (a.kepsek) doc.teks(xs, fy + fh - 1, a.kepsek, { sz: pas(a.kepsek, 11.5, true, R - xs), b: true });
+    });
+    return doc;
+  }
+  var UK_TR = [609.45, 935.43];
+  function transkripPDF(d, daftar) { return tataTranskrip(new PDF(UK_TR[0], UK_TR[1]), d, daftar).selesai(); }
+  function transkripSVG(d, s) { return { w: UK_TR[0], h: UK_TR[1], kertas: 'F4', hal: tataTranskrip(new SVGDok(UK_TR[0], UK_TR[1]), d, [s]).selesai() }; }
+  function rekapTranskripXLSX(d, bobot) {
+    bobot = bobot || d.bobot;
+    var ws = new Lembar('Rekap NILAI ' + d.kelas), nm = d.mapel.length, nk = 4 + nm, kp = { garis: true, b: true, al: 'c', isi: 'EAF1FF', wrap: true };
+    ws.lebar = [5, 13, 30].concat(d.mapel.map(function () { return 8.5; })).concat([10]); ws.cetak.orientasi = 'landscape'; ws.cetak.kertas = 14; ws.beku = [4, 3];
+    ws.kotak(0, 0, 0, nk - 1, 'REKAP NILAI TRANSKRIP KELAS ' + String(d.kelas).toUpperCase() + ' TAHUN PELAJARAN ' + d.tahun, { b: true, sz: 12, al: 'c' });
+    ws.kotak(1, 0, 1, nk - 1, 'Bobot semester 1 sampai 6 = ' + bobot.join(' : ') + '. NILAI = jumlah (bobot x nilai semester) dibagi jumlah bobot semester yang terisi.', { sz: 9, al: 'c' });
+    ['No', 'NISN', 'Nama Siswa'].forEach(function (t, i) { ws.set(3, i, t, kp); });
+    d.mapel.forEach(function (m, i) { ws.set(3, 3 + i, m.singkat, kp); }); ws.set(3, nk - 1, 'Rata-rata', kp); ws.tinggi[3] = 30;
+    d.siswa.forEach(function (s, i) {
+      var r = 4 + i, h = hitungTranskrip(d, s, bobot), n = { garis: true, al: 'c', num: '0.00' };
+      ws.set(r, 0, i + 1, { garis: true, al: 'c' }); ws.set(r, 1, String(s.nisn), { garis: true }); ws.set(r, 2, s.nama, { garis: true });
+      d.mapel.forEach(function (m, j) { var v = h.nilai[m.kode]; ws.set(r, 3 + j, v === null ? '' : v, n); });
+      ws.set(r, nk - 1, h.rata === null ? '' : h.rata, { garis: true, al: 'c', num: '0.00', b: true });
+    });
+    var r0 = 5 + d.siswa.length; ws.set(r0, 0, 'Keterangan:', { b: true, sz: 9 });
+    d.mapel.forEach(function (m, j) { ws.set(r0 + 1 + Math.floor(j / 2), j % 2 ? 9 : 1, m.singkat + ' = ' + m.nama, { sz: 9 }); });
+    return buatXLSX([ws]);
+  }
+  return { zip: zip, b64: b64, crc32: crc32, PDF: PDF, buatXLSX: buatXLSX, Lembar: Lembar, raportHTML: raportHTML, raportPDF: raportPDF, raportSVG: raportSVG, sampulHTML: sampulHTML, sampulPDF: sampulPDF, raportXLSX: raportXLSX, stsHTML: stsHTML, stsPDF: stsPDF, stsXLSX: stsXLSX, stsLegerXLSX: stsLegerXLSX, legerXLSX: legerXLSX, peringkatXLSX: peringkatXLSX, absensiXLSX: absensiXLSX, absenMapelXLSX: absenMapelXLSX, siswaXLSX: siswaXLSX,
+    hitungTranskrip: hitungTranskrip, kurangTranskrip: kurangTranskrip, transkripPDF: transkripPDF, transkripSVG: transkripSVG, rekapTranskripXLSX: rekapTranskripXLSX, tglIndo: tglIndo, koma2: koma2 };
 })();

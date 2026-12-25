@@ -5,7 +5,7 @@
    Pola: gas-scale-turbo2. Halaman TIDAK pernah memanggil fetch langsung.
    ===================================================================== */
 var CFG = window.CONFIG || {};
-var VERSI = '1.17.3';
+var VERSI = '1.18.0';
 var DEMO = CFG.USE_MOCK === true || /[?&]demo=1/.test(location.search) || !/^https?:\/\/\S+$/.test(CFG.GAS_API_URL || '') || /TEMPEL/.test(CFG.GAS_API_URL || '');
 
 /* ---------- utilitas */
@@ -64,7 +64,7 @@ var Muat = {
 var BACA = {};
 function aksiBaca(daftar) { daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; }); }
 aksiBaca('auth.config auth.boot dash.guru dash.wali dash.admin nilai.daftar nilai.tingkat cp.daftar absensi.daftar leger.data leger.tingkat peringkat.tingkat raport.kelas sampul.kelas ' +
-  'sts.absensi.daftar sts.kelas sts.tingkat sts.peringkat absen.daftar cari.indeks siswa.daftar kurikulum.data pengaturan.ambil log.daftar migrasi.pindai mapel.rencanaSts');
+  'sts.absensi.daftar sts.kelas sts.tingkat sts.peringkat absen.daftar cari.indeks siswa.daftar kurikulum.data pengaturan.ambil log.daftar migrasi.pindai mapel.rencanaSts transkrip.kelas transkrip.dariRaport');
 function ApiError(code, message, fields) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; }
 ApiError.prototype = Object.create(Error.prototype);
 
@@ -511,7 +511,7 @@ var KartuHp = {
 };
 
 var Shell = {
-  GRUP: { dashboard: 'Utama', 'absen-mapel': 'Utama', 'sts-nilai': 'STS / UTS', 'sts-absensi': 'STS / UTS', 'sts-leger': 'STS / UTS', 'sts-peringkat': 'STS / UTS', 'sts-raport': 'STS / UTS', nilai: 'SAS / UAS', capaian: 'SAS / UAS', absensi: 'SAS / UAS', leger: 'SAS / UAS', peringkat: 'SAS / UAS', raport: 'SAS / UAS', sampul: 'SAS / UAS', siswa: 'Administrasi', kurikulum: 'Administrasi', pengaturan: 'Administrasi' },
+  GRUP: { dashboard: 'Utama', 'absen-mapel': 'Utama', 'sts-nilai': 'STS / UTS', 'sts-absensi': 'STS / UTS', 'sts-leger': 'STS / UTS', 'sts-peringkat': 'STS / UTS', 'sts-raport': 'STS / UTS', nilai: 'SAS / UAS', capaian: 'SAS / UAS', absensi: 'SAS / UAS', leger: 'SAS / UAS', peringkat: 'SAS / UAS', raport: 'SAS / UAS', sampul: 'SAS / UAS', transkrip: 'Kelas XII', siswa: 'Administrasi', kurikulum: 'Administrasi', pengaturan: 'Administrasi' },
   pasang: function () {
     var b = App.boot, s = b.set, me = b.me;
     isiBody('<div id="muat"></div><div class="app">' +
