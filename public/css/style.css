@@ -955,3 +955,62 @@ table.data.ab-matriks tr.ab-grup:hover td { background: var(--lembut); }
 .ks-isi.tr-data { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } .ks-isi.tr-data .in-tr { min-width: 0; width: 100%; height: 42px; font-size: 16px; }
 @media (max-width: 1023px) { .tr-bobot { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 767px) { .tr-legenda { padding: 12px 18px 16px; } .tr-bobot { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .tr-b { padding: 10px; } .tr-b input { font-size: 16px; } }
+/* ---------- v1.18.2 Transkrip: menu ringkas, pilihan semester, impor Excel, logo */
+.tr-filter { margin-bottom: 20px; }
+.tr-nav button .pdk { display: none; }
+.tr-smt { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: -4px 0 16px; }
+.tr-smt button { display: grid; gap: 1px; text-align: left; padding: 10px 12px 9px; border: 1px solid var(--garis); border-radius: 14px; background: var(--kartu); color: var(--teks); cursor: pointer; min-width: 0; font: inherit; transition: border .12s, box-shadow .12s, background .12s; }
+.tr-smt button:hover { border-color: var(--biru-garis); }
+.tr-smt button .n { font-weight: 600; font-size: 14px; line-height: 20px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.tr-smt button .n .ik { color: var(--hijau); }
+.tr-smt button .pdk { display: none; }
+.tr-smt button small { color: var(--teks-2); font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-smt .bar { display: block; height: 4px; border-radius: 4px; background: var(--garis); overflow: hidden; margin: 6px 0 3px; }
+.tr-smt .bar i { display: block; height: 100%; background: var(--biru); border-radius: 4px; }
+.tr-smt button.penuh .bar i { background: var(--hijau); }
+.tr-smt button.aktif { border-color: var(--biru); box-shadow: 0 0 0 2px var(--biru-muda); background: var(--biru-50); }
+.tr-smt button.aktif .n { color: var(--biru-tua); }
+.tr-kk { align-items: center; }
+.tr-alat { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.tr-cat { margin: 12px 24px 0; }
+.tr-nisn0 { color: var(--oranye-tua); font-weight: 600; }
+.tr-gulir { margin-top: 14px; max-height: calc(100vh - 230px); }
+.tr-simpan-b { justify-content: flex-end; margin-top: 16px; gap: 12px; } .tr-simpan-b #infoBobot { margin-right: auto; font-size: 13.5px; }
+.daftar-tr small { grid-column: 1 / -1; white-space: normal; }
+.tr-ringkas { border: 1px solid var(--garis); border-radius: 12px; }
+.tr-ringkas .tr-rk:first-child { border-radius: 11px 11px 0 0; } .tr-ringkas .tr-rk:last-child { border-radius: 0 0 11px 11px; } .tr-ringkas .tr-rk:only-child { border-radius: 11px; }
+.tr-rk { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 10px 14px; border-bottom: 1px solid var(--garis); } .tr-rk:last-child { border-bottom: 0; }
+.tr-impor-isi { display: grid; gap: 14px; } .tr-impor-isi > * { margin: 0 !important; }
+.tr-rk > div:first-child { display: grid; min-width: 0; } .tr-rk small { color: var(--teks-2); font-size: 12px; line-height: 16px; }
+.tr-rk .angka { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 13px; color: var(--teks-2); }
+.tr-rk .angka b { color: var(--teks); font-variant-numeric: tabular-nums; } .tr-rk .angka .plus b { color: var(--hijau-tua); } .tr-rk .angka .ganti b { color: var(--biru); }
+.tr-rk.sama { background: var(--kanvas); } .tr-rk.sama b { font-weight: 600; } .tr-rk.sama .angka { font-size: 12.5px; }
+.tr-ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 20px; }
+.tr-logo { display: flex; gap: 16px; align-items: center; padding: 14px; border: 1px solid var(--garis); border-radius: 14px; background: var(--kanvas); margin-bottom: 16px; }
+.tr-logo-gbr { width: 84px; height: 84px; flex: 0 0 84px; border-radius: 12px; background: #fff; border: 1px dashed var(--garis-2); display: grid; place-items: center; overflow: hidden; }
+.tr-logo-gbr img { max-width: 76px; max-height: 76px; object-fit: contain; } .tr-logo-gbr span { font-size: 12px; color: #667085; text-align: center; }
+.tr-logo-ket { display: grid; gap: 6px; min-width: 0; } .tr-logo-ket small { font-size: 12.5px; line-height: 18px; color: var(--teks-2); }
+.tr-logo-ket .baris { gap: 8px; flex-wrap: wrap; }
+@media (min-width: 1024px) {
+  .tabel-tr.tabel-nilai th.tengah { padding-left: 2px; padding-right: 2px; font-size: 11.5px; letter-spacing: 0; }
+  .tabel-tr.tabel-nilai td.sel { padding: 7px 2px; } .tabel-tr.tabel-nilai .sel-nilai { width: 50px; height: 38px; }
+  .tabel-tr.tabel-nilai .kol-nama { min-width: 150px; max-width: 190px; white-space: normal; }
+  .tabel-tr.tabel-nilai th.na, .tabel-tr.tabel-nilai td.na { padding-left: 6px; padding-right: 8px; }
+  .rekap-tr th.tengah, .rekap-tr td.tengah { padding-left: 4px; padding-right: 4px; } .rekap-tr .kol-nama { min-width: 150px; max-width: 190px; white-space: normal; }
+}
+@media (max-width: 1023px) { .tr-smt { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 767px) {
+  .tr-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; overflow: visible; margin-left: 0; margin-right: 0; }
+  .tr-nav button { flex-direction: column; gap: 3px; padding: 9px 2px 8px; font-size: 12.5px; line-height: 16px; white-space: nowrap; }
+  .tr-nav button .pjg { display: none; } .tr-nav button .pdk { display: inline; }
+  .tr-smt { gap: 8px; margin-top: -6px; } .tr-smt button { padding: 8px 10px 7px; border-radius: 12px; }
+  .tr-smt button .n { font-size: 13.5px; } .tr-smt button .pjg { display: none; } .tr-smt button .pdk { display: inline; }
+  .tr-smt .thn { display: none; } .tr-smt button small { font-size: 11.5px; }
+  .tr-kk .tr-alat { width: 100%; display: grid; grid-template-columns: 1fr 1fr; justify-content: stretch; }
+  .tr-kk .tr-alat .btn { justify-content: center; width: 100%; padding-left: 8px; padding-right: 8px; }
+  .tr-kk .tr-alat .btn:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+  .tr-cat { margin: 10px 16px 0; }
+  .tr-logo { flex-direction: column; align-items: flex-start; }
+  .tr-rk { grid-template-columns: minmax(0, 1fr); } .tr-rk .angka { justify-content: flex-start; }
+  .tr-simpan-b { flex-wrap: wrap; } .tr-simpan-b #infoBobot { width: 100%; } .tr-simpan-b .btn { width: 100%; justify-content: center; }
+}

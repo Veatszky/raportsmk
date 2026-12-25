@@ -48,7 +48,7 @@ var Ekspor = (function () {
     var bd = 0; if (g.garis) { var t = g.garis === true ? 'thin' : g.garis, bs = g.garis === 'bawahGanda' ? '<border><left/><right/><top/><bottom style="double"><color auto="1"/></bottom><diagonal/></border>' : '<border><left style="' + t + '"><color auto="1"/></left><right style="' + t + '"><color auto="1"/></right><top style="' + t + '"><color auto="1"/></top><bottom style="' + t + '"><color auto="1"/></bottom><diagonal/></border>';
       bd = this.fPeta['b' + bs]; if (bd === undefined) { bd = this.border.length; this.border.push(bs); this.fPeta['b' + bs] = bd; } }
     var al = '<alignment horizontal="' + ({ c: 'center', r: 'right', l: 'left', j: 'justify' }[g.al] || 'general') + '" vertical="' + (g.va === 't' ? 'top' : 'center') + '"' + (g.wrap ? ' wrapText="1"' : '') + '/>';
-    var num = g.num === '0.00' ? 2 : g.num === '0' ? 1 : 0;
+    var num = g.num === '0.00' ? 2 : g.num === '0' ? 1 : g.num === '@' ? 49 : 0;
     var id = this.xf.length; this.xf.push('<xf numFmtId="' + num + '" fontId="' + fi + '" fillId="' + fl + '" borderId="' + bd + '" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"' + (num ? ' applyNumberFormat="1"' : '') + '>' + al + '</xf>');
     this.peta[k] = id; return id;
   };
@@ -77,6 +77,7 @@ var Ekspor = (function () {
         '<sheetViews><sheetView workbookViewId="0"' + (ws.tanpaGrid ? ' showGridLines="0"' : '') + (si === 0 ? ' tabSelected="1"' : '') + '>' + (ws.beku ? '<pane xSplit="' + ws.beku[1] + '" ySplit="' + ws.beku[0] + '" topLeftCell="' + kol(ws.beku[1]) + (ws.beku[0] + 1) + '" activePane="bottomRight" state="frozen"/>' : '') + '</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>' +
         (ws.lebar.length ? '<cols>' + ws.lebar.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols>' : '') +
         '<sheetData>' + rows.join('') + '</sheetData>' + (ws.gab.length ? '<mergeCells count="' + ws.gab.length + '">' + ws.gab.map(function (g) { return '<mergeCell ref="' + g + '"/>'; }).join('') + '</mergeCells>' : '') +
+        (ws.validasi && ws.validasi.length ? '<dataValidations count="' + ws.validasi.length + '">' + ws.validasi.map(function (v) { return '<dataValidation type="decimal" operator="between" allowBlank="1" showErrorMessage="1" errorStyle="stop" errorTitle="' + x(v.judul || '') + '" error="' + x(v.pesan || '') + '" sqref="' + v.ref + '"><formula1>' + v.min + '</formula1><formula2>' + v.maks + '</formula2></dataValidation>'; }).join('') + '</dataValidations>' : '') +
         '<printOptions horizontalCentered="1"/><pageMargins left="0.5" right="0.5" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="' + ws.cetak.kertas + '" orientation="' + ws.cetak.orientasi + '" fitToWidth="1" fitToHeight="' + (ws.cetak.halTinggi || 0) + '"/>' + (punyaGbr ? '<drawing r:id="rId1"/>' : '') + '</worksheet>';
       files.push({ nama: 'xl/worksheets/sheet' + (si + 1) + '.xml', data: xml });
       ct.push('<Override PartName="/xl/worksheets/sheet' + (si + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>');
@@ -247,7 +248,7 @@ var Ekspor = (function () {
     var kep = null;
     if (d.genap) {
       var t = s.tingkat, naik = KLS_NAIK[t], pil = /^(naik|lulus)\b/i.test(s.keputusan || '') ? 0 : /^(tinggal|tidak)/i.test(s.keputusan || '') ? 1 : -1;
-      kep = { pil: pil, opsi: naik ? [['Naik Ke Kelas', ': ' + ANGKA_KLS[naik][0] + ' ( ' + ANGKA_KLS[naik][1] + ' )'], ['Tinggal di Kelas', ': ' + ANGKA_KLS[t][0] + ' ( ' + ANGKA_KLS[t][1] + ' )']] : [['Lulus', ''], ['Tidak Lulus', '']] };
+      kep = { pil: pil, teks: t === 'XII' ? 'Berdasarkan Pencapaian Kompetensi Pada Semester ke - 1 sampai Semester ke - 6, Peserta Didik Dinyatakan :' : 'Berdasarkan Pencapaian Kompetensi Pada Semester ke -1 dan ke-2, Peserta didik Dinyatakan :', opsi: naik ? [['Naik Ke Kelas', ': ' + ANGKA_KLS[naik][0] + ' ( ' + ANGKA_KLS[naik][1] + ' )'], ['Tinggal di Kelas', ': ' + ANGKA_KLS[t][0] + ' ( ' + ANGKA_KLS[t][1] + ' )']] : [['Lulus', ''], ['Tidak Lulus', '']] };
     }
     var ab = function (n) { return n ? String(n) : '-'; };
     return { kel: kel, jumlah: s.jumlah === null || s.jumlah === undefined ? '-' : s.jumlah,
@@ -270,7 +271,7 @@ var Ekspor = (function () {
     var cat = '<div class="rp-sub">CATATAN WALI KELAS</div><div class="rp-cat">' + e(o.catatan) + '</div>';
     var tgl = '<div class="rp-tgl"><span>Diberikan di</span><span>: ' + e(o.kota) + '</span><span>Pada Tanggal</span><span>: ' + e(o.tgl) + '</span></div>';
     var kepH = '';
-    if (o.kep) kepH = '<div class="rp-kep"><div class="h">KEPUTUSAN RAPAT DEWAN GURU</div><div class="b">Berdasarkan Pencapaian Kompetensi Pada Semester ke -1 dan ke-2, Peserta didik Dinyatakan :</div>' + o.kep.opsi.map(function (p, i) { return '<div class="o' + (o.kep.pil >= 0 && o.kep.pil !== i ? ' coret' : '') + '"><span>' + e(p[0]) + '</span><span>' + e(p[1]) + '</span></div>'; }).join('') + '</div>';
+    if (o.kep) kepH = '<div class="rp-kep"><div class="h">KEPUTUSAN RAPAT DEWAN GURU</div><div class="b">' + e(o.kep.teks) + '</div>' + o.kep.opsi.map(function (p, i) { return '<div class="o' + (o.kep.pil >= 0 && o.kep.pil !== i ? ' coret' : '') + '"><span>' + e(p[0]) + '</span><span>' + e(p[1]) + '</span></div>'; }).join('') + '</div>';
     var ttd = '<div class="rp-ttd' + (o.kep ? ' dgn-kep' : '') + '"><div><b>Orang Tua /Wali</b><div class="nm">..............................</div></div>' + kepH + '<div><b>Wali Kelas</b><div class="nm"><u>' + e(o.waliNama || '..............................') + '</u></div></div></div>' +
       '<div class="rp-kepsek">Kepala Sekolah<br>' + e(o.sekolahTtd) + '<div class="nm"><u>' + e(o.kepsek) + '</u></div></div>';
     return '<div class="kertas rp">' + (k.watermark ? '<div class="rp-wm"><img src="' + k.watermark + '" alt=""></div>' : '') + '<div class="rp-kop">' + (k.logoKiri ? '<img src="' + k.logoKiri + '" alt="">' : '<span></span>') + '<div><div class="y">' + e(k.yayasan) + '</div><div class="s">' + e(k.sekolah) + '</div><div class="a">' + e(k.alamat) + '</div><div class="a t">' + e(kontak(k)) + '</div></div>' + (k.logoKanan ? '<img src="' + k.logoKanan + '" alt="">' : '<span></span>') + '</div>' +
@@ -439,7 +440,7 @@ var Ekspor = (function () {
       if (o.kep) {
         var bw = 178, bx = cx - bw / 2 + 4, by = y - 9, bh = 80; doc.kotak(bx, by, bw, 14, { isi: BIRU_MUDA }); doc.teks(cx + 4, y + 1.2, 'KEPUTUSAN RAPAT DEWAN GURU', { sz: 8.5, b: true, al: 'c' });
         doc.kotak(bx, by, bw, bh); doc.garis(bx, by + 14, bx + bw, by + 14, 0.6);
-        doc.bungkus('Berdasarkan Pencapaian Kompetensi Pada Semester ke -1 dan ke-2, Peserta didik Dinyatakan :', 8.5, false, bw - 16).forEach(function (t, q) { doc.teks(cx + 4, by + 25 + q * 10, t, { sz: 8.5, al: 'c' }); });
+        doc.bungkus(o.kep.teks, 8.5, false, bw - 16).forEach(function (t, q) { doc.teks(cx + 4, by + 25 + q * 10, t, { sz: 8.5, al: 'c' }); });
         o.kep.opsi.forEach(function (p, i) { var yy = by + 56 + i * 11, cor = o.kep.pil >= 0 && o.kep.pil !== i; doc.teks(bx + 6, yy, p[0], { sz: 8.5, b: true, cor: cor }); if (p[1]) doc.teks(bx + 80, yy, p[1], { sz: 8.5, b: true, cor: cor }); });
       }
       y += P.ks; doc.teks(cx, y, 'Kepala Sekolah', { sz: 10, al: 'c' }); doc.teks(cx, y + 12, o.sekolahTtd, { sz: 10, al: 'c' }); doc.teks(cx, y + tt, o.kepsek, { sz: 10, b: true, al: 'c', u: true });
@@ -495,7 +496,7 @@ var Ekspor = (function () {
       ws.set(r, 4, 'Diberikan di : ' + o.kota); r++; ws.set(r, 4, 'Pada Tanggal : ' + o.tgl); r += 2;
       var c = G({ al: 'c' }), cb = G({ al: 'c', b: true });
       ws.set(r, 1, 'Orang Tua /Wali', cb); if (o.kep) { ws.kotak(r, 2, r, 3, 'KEPUTUSAN RAPAT DEWAN GURU', G({ garis: true, b: true, al: 'c', isi: BIRU_MUDA })); } ws.kotak(r, 4, r, 5, 'Wali Kelas', cb); r++;
-      if (o.kep) { ws.kotak(r, 2, r, 3, 'Berdasarkan Pencapaian Kompetensi Pada Semester ke -1 dan ke-2, Peserta didik Dinyatakan :', G({ al: 'c', wrap: true, sz: 9 })); ws.tinggi[r] = 26; }
+      if (o.kep) { ws.kotak(r, 2, r, 3, o.kep.teks, G({ al: 'c', wrap: true, sz: 9 })); ws.tinggi[r] = s.tingkat === 'XII' ? 38 : 26; }
       r++; ws.tinggi[r] = ws.tinggi[r + 1] = 16;
       if (o.kep) o.kep.opsi.forEach(function (p, i) { ws.kotak(r, 2, r, 3, p[0] + (p[1] ? '  ' + p[1] : '') + (o.kep.pil >= 0 && o.kep.pil !== i ? '  (tidak)' : ''), G({ b: true })); r++; });
       else r += 2;
@@ -828,6 +829,7 @@ var Ekspor = (function () {
   }
   function kurangTranskrip(d, s) {
     var k = [], h = hitungTranskrip(d, s), kosong = d.mapel.filter(function (m) { return h.nilai[m.kode] === null; }).map(function (m) { return m.nama; });
+    if (s.nisnAsli === '') k.push('NISN belum diinput (diisi admin di menu Data Siswa). Baris NISN di transkrip dibiarkan kosong.');
     if (!s.tempatLahir || !s.tanggalLahir) k.push('Tempat dan tanggal lahir belum diisi (tab Data Siswa).');
     if (!s.noIjazah) k.push('Nomor ijazah belum diisi (tab Data Siswa).');
     if (!d.atur.tglLulus) k.push('Tanggal kelulusan belum diatur admin.');
@@ -854,7 +856,7 @@ var Ekspor = (function () {
       y += 18; doc.teks(cx, y, nomor, { sz: pas(nomor, 11, true, R - L), b: true, al: 'c' });
       /* identitas */
       var ttl = [s.tempatLahir, tglIndo(s.tanggalLahir)].filter(Boolean).join(', ');
-      var id = [['Satuan Pendidikan', a.satuan], ['Nomor Pokok Sekolah Nasional', a.npsn], ['Nama Siswa/I', s.nama], ['Tempat dan tanggal lahir', ttl], ['Nomor Induk Siswa Nasional', s.nisn],
+      var id = [['Satuan Pendidikan', a.satuan], ['Nomor Pokok Sekolah Nasional', a.npsn], ['Nama Siswa/I', s.nama], ['Tempat dan tanggal lahir', ttl], ['Nomor Induk Siswa Nasional', s.nisnAsli !== undefined ? s.nisnAsli : s.nisn],
         ['Nomor Ijazah', s.noIjazah], ['Tanggal Kelulusan', tglIndo(a.tglLulus)], ['Program Keahlian', d.keahlian.program], ['Konsentrasi Keahlian', d.keahlian.konsentrasi]];
       var xK = L + 187, xV = xK + 7;
       y += 41;
@@ -898,7 +900,7 @@ var Ekspor = (function () {
     d.mapel.forEach(function (m, i) { ws.set(3, 3 + i, m.singkat, kp); }); ws.set(3, nk - 1, 'Rata-rata', kp); ws.tinggi[3] = 30;
     d.siswa.forEach(function (s, i) {
       var r = 4 + i, h = hitungTranskrip(d, s, bobot), n = { garis: true, al: 'c', num: '0.00' };
-      ws.set(r, 0, i + 1, { garis: true, al: 'c' }); ws.set(r, 1, String(s.nisn), { garis: true }); ws.set(r, 2, s.nama, { garis: true });
+      ws.set(r, 0, i + 1, { garis: true, al: 'c' }); ws.set(r, 1, String(s.nisnAsli !== undefined ? s.nisnAsli : s.nisn), { garis: true, num: '@' }); ws.set(r, 2, s.nama, { garis: true });
       d.mapel.forEach(function (m, j) { var v = h.nilai[m.kode]; ws.set(r, 3 + j, v === null ? '' : v, n); });
       ws.set(r, nk - 1, h.rata === null ? '' : h.rata, { garis: true, al: 'c', num: '0.00', b: true });
     });
@@ -906,6 +908,256 @@ var Ekspor = (function () {
     d.mapel.forEach(function (m, j) { ws.set(r0 + 1 + Math.floor(j / 2), j % 2 ? 9 : 1, m.singkat + ' = ' + m.nama, { sz: 9 }); });
     return buatXLSX([ws]);
   }
+
+  /* ===================== v1.18.2 · Baca berkas .xlsx (impor template transkrip) =====================
+     Pembaca ZIP + inflate (RFC 1951) murni JS, jadi jalan di semua peramban tanpa pustaka luar. */
+  var INF_LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258],
+    INF_LE = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0],
+    INF_DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577],
+    INF_DE = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+  function inflateRaw(src) {
+    var out = new Uint8Array(Math.max(4096, src.length * 5)), op = 0, pos = 0, buf = 0, cnt = 0;
+    var muat = function (n) { if (op + n <= out.length) return; var nb = new Uint8Array(Math.max(out.length * 2, op + n + 4096)); nb.set(out.subarray(0, op)); out = nb; };
+    var bit = function (n) { while (cnt < n) { if (pos >= src.length) throw new Error('Berkas Excel rusak (data terpotong).'); buf |= src[pos++] << cnt; cnt += 8; } var v = buf & ((1 << n) - 1); buf >>>= n; cnt -= n; return v; };
+    var buat = function (len, n) { var c = new Uint16Array(16), sy = new Uint16Array(n), of = new Uint16Array(16), i; for (i = 0; i < n; i++) c[len[i]]++; c[0] = 0; for (i = 1; i < 16; i++) of[i] = of[i - 1] + c[i - 1]; for (i = 0; i < n; i++) if (len[i]) sy[of[len[i]]++] = i; return { c: c, s: sy }; };
+    var kode = function (h) { var code = 0, first = 0, idx = 0; for (var l = 1; l < 16; l++) { code |= bit(1); var c = h.c[l]; if (code - c < first) return h.s[idx + (code - first)]; idx += c; first = (first + c) << 1; code <<= 1; } throw new Error('Berkas Excel rusak (kode tidak valid).'); };
+    var tetapL = null, tetapD = null, akhir;
+    do {
+      akhir = bit(1); var jenis = bit(2);
+      if (jenis === 0) {
+        buf = 0; cnt = 0; if (pos + 4 > src.length) throw new Error('Berkas Excel rusak.');
+        var n = src[pos] | (src[pos + 1] << 8); pos += 4; muat(n); out.set(src.subarray(pos, pos + n), op); op += n; pos += n; continue;
+      }
+      var lit, dis;
+      if (jenis === 1) {
+        if (!tetapL) { var a = new Uint8Array(288), i; for (i = 0; i < 288; i++) a[i] = i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8; tetapL = buat(a, 288); var b5 = new Uint8Array(30); for (i = 0; i < 30; i++) b5[i] = 5; tetapD = buat(b5, 30); }
+        lit = tetapL; dis = tetapD;
+      } else if (jenis === 2) {
+        var nl = bit(5) + 257, nd = bit(5) + 1, nc = bit(4) + 4, urut = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15], pj = new Uint8Array(19), j;
+        for (j = 0; j < nc; j++) pj[urut[j]] = bit(3);
+        var hk = buat(pj, 19), ln = new Uint8Array(nl + nd), k = 0;
+        while (k < nl + nd) {
+          var sy = kode(hk);
+          if (sy < 16) ln[k++] = sy;
+          else { var ul = 0, rep; if (sy === 16) { if (!k) throw new Error('Berkas Excel rusak.'); ul = ln[k - 1]; rep = 3 + bit(2); } else if (sy === 17) rep = 3 + bit(3); else rep = 11 + bit(7); if (k + rep > nl + nd) throw new Error('Berkas Excel rusak.'); while (rep--) ln[k++] = ul; }
+        }
+        lit = buat(ln.subarray(0, nl), nl); dis = buat(ln.subarray(nl), nd);
+      } else throw new Error('Berkas Excel rusak (blok tidak dikenal).');
+      for (;;) {
+        var s = kode(lit);
+        if (s < 256) { muat(1); out[op++] = s; }
+        else if (s === 256) break;
+        else {
+          s -= 257; if (s >= 29) throw new Error('Berkas Excel rusak.');
+          var len = INF_LB[s] + bit(INF_LE[s]), ds = kode(dis); if (ds >= 30) throw new Error('Berkas Excel rusak.');
+          var dist = INF_DB[ds] + bit(INF_DE[ds]); if (dist > op) throw new Error('Berkas Excel rusak.');
+          muat(len); for (var q = 0; q < len; q++) { out[op] = out[op - dist]; op++; }
+        }
+      }
+    } while (!akhir);
+    return out.subarray(0, op);
+  }
+  function utf8Baca(u8) { if (typeof TextDecoder !== 'undefined') return new TextDecoder('utf-8').decode(u8); var s = ''; for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); try { return decodeURIComponent(escape(s)); } catch (e) { return s; } }
+  function bukaZip(u8) {
+    if (u8.length < 22) throw new Error('Berkas terlalu kecil, bukan berkas Excel .xlsx.');
+    if (u8[0] === 0xD0 && u8[1] === 0xCF) throw new Error('Ini berkas Excel lama (.xls). Buka di Excel lalu simpan ulang sebagai .xlsx (Excel Workbook).');
+    var dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), e = -1, i;
+    for (i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+    if (e < 0) throw new Error('Berkas bukan Excel .xlsx. Simpan dari Excel dengan format Excel Workbook (.xlsx).');
+    var n = dv.getUint16(e + 10, true), off = dv.getUint32(e + 16, true), isi = {};
+    for (i = 0; i < n; i++) {
+      if (off + 46 > u8.length || dv.getUint32(off, true) !== 0x02014b50) throw new Error('Berkas Excel rusak (daftar isi tidak terbaca).');
+      var fl = dv.getUint16(off + 8, true), met = dv.getUint16(off + 10, true), cs = dv.getUint32(off + 20, true), nl = dv.getUint16(off + 28, true), xl = dv.getUint16(off + 30, true), cl = dv.getUint16(off + 32, true), lo = dv.getUint32(off + 42, true);
+      isi[utf8Baca(u8.subarray(off + 46, off + 46 + nl)).replace(/\\/g, '/')] = { met: met, cs: cs, lo: lo, kunci: fl & 1 };
+      off += 46 + nl + xl + cl;
+    }
+    return {
+      ada: function (nm) { return !!isi[nm]; },
+      teks: function (nm) {
+        var f = isi[nm]; if (!f) return null;
+        if (f.kunci) throw new Error('Berkas Excel dikunci dengan kata sandi. Hapus kata sandinya lalu simpan ulang.');
+        var d0 = f.lo + 30 + dv.getUint16(f.lo + 26, true) + dv.getUint16(f.lo + 28, true), raw = u8.subarray(d0, d0 + f.cs);
+        if (f.met === 0) return utf8Baca(raw); if (f.met === 8) return utf8Baca(inflateRaw(raw));
+        throw new Error('Kompresi berkas Excel tidak didukung. Simpan ulang dari Excel sebagai .xlsx.');
+      }
+    };
+  }
+  function xmlTeks(s) { return String(s).replace(/&(#x[0-9a-fA-F]+|#\d+|lt|gt|amp|quot|apos);/g, function (m, k) { return k === 'lt' ? '<' : k === 'gt' ? '>' : k === 'amp' ? '&' : k === 'quot' ? '"' : k === 'apos' ? "'" : String.fromCharCode(k[1] === 'x' ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10)); }); }
+  function xmlAtr(tag, nama) { var m = new RegExp('\\s' + nama.replace(':', '\\:') + '="([^"]*)"').exec(tag); return m ? xmlTeks(m[1]) : null; }
+  function gabungT(xml) { var s = '', re = /<t(?:\s[^>]*)?>([\s\S]*?)<\/t>|<t(?:\s[^>]*)?\/>/g, m; xml = xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, ''); while ((m = re.exec(xml))) s += m[1] ? xmlTeks(m[1]) : ''; return s; }
+  /* hasil: [{ nama, baris: [[nilai sel...], ...] }]  (angka tetap Number, teks String, kosong '') */
+  function bacaXLSX(data) {
+    var u8 = data instanceof Uint8Array ? data : new Uint8Array(data), z = bukaZip(u8);
+    var wb = z.teks('xl/workbook.xml'); if (!wb) throw new Error('Berkas bukan Excel .xlsx (workbook tidak ditemukan).');
+    var rels = z.teks('xl/_rels/workbook.xml.rels') || '', target = {}, ssPath = 'xl/sharedStrings.xml', m, re = /<Relationship\b[^>]*>/g;
+    while ((m = re.exec(rels))) { var id = xmlAtr(m[0], 'Id'), tg = xmlAtr(m[0], 'Target') || '', tp = xmlAtr(m[0], 'Type') || ''; tg = tg.charAt(0) === '/' ? tg.slice(1) : 'xl/' + tg.replace(/^\.\//, ''); target[id] = tg; if (/sharedStrings$/.test(tp)) ssPath = tg; }
+    var ss = [], sx = z.ada(ssPath) ? z.teks(ssPath) : '', re2 = /<si>([\s\S]*?)<\/si>|<si\/>/g;
+    while ((m = re2.exec(sx))) ss.push(m[1] ? gabungT(m[1]) : '');
+    var out = [], re3 = /<sheet\b[^>]*>/g;
+    while ((m = re3.exec(wb))) {
+      var nm = xmlAtr(m[0], 'name') || 'Sheet', rid = xmlAtr(m[0], 'r:id'), p = target[rid] || ('xl/worksheets/sheet' + (out.length + 1) + '.xml');
+      var xs = z.ada(p) ? z.teks(p) : null; if (xs === null) continue;
+      var baris = [], rr = 0, mr, reR = /<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g;
+      var sd = /<sheetData\s*\/>/.test(xs) ? '' : ((/<sheetData>([\s\S]*?)<\/sheetData>/.exec(xs) || [])[1] || '');
+      while ((mr = reR.exec(sd))) {
+        var nr = +(xmlAtr('<r ' + mr[1], 'r') || (rr + 1)); rr = nr; var row = [], cc = 0, mc, reC = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, isiR = mr[2] || '';
+        while ((mc = reC.exec(isiR))) {
+          var at = '<c ' + mc[1], ref = xmlAtr(at, 'r'), t = xmlAtr(at, 't') || 'n', badan = mc[2] || '', ci = cc;
+          if (ref) { var hs = /^([A-Z]+)/.exec(ref); if (hs) { ci = 0; for (var q = 0; q < hs[1].length; q++) ci = ci * 26 + hs[1].charCodeAt(q) - 64; ci--; } }
+          cc = ci + 1;
+          var vm = /<v(?:\s[^>]*)?>([\s\S]*?)<\/v>/.exec(badan), v = vm ? xmlTeks(vm[1]) : '';
+          var nilai = t === 's' ? (ss[+v] === undefined ? '' : ss[+v]) : t === 'inlineStr' ? gabungT(badan) : t === 'str' || t === 'e' ? v : t === 'b' ? (v === '1' ? 'TRUE' : v ? 'FALSE' : '') : v === '' ? '' : (isFinite(+v) ? +v : v);
+          row[ci] = nilai;
+        }
+        for (var w = 0; w < row.length; w++) if (row[w] === undefined) row[w] = '';
+        baris[nr - 1] = row;
+      }
+      for (var y = 0; y < baris.length; y++) if (!baris[y]) baris[y] = [];
+      out.push({ nama: nm, baris: baris });
+    }
+    if (!out.length) throw new Error('Tidak ada sheet yang terbaca di berkas Excel ini.');
+    return out;
+  }
+
+  /* ---------- tanggal bebas → ISO (dipakai input & impor). 06-06-2008, 6/6/2008, 2008-06-06, 6 Juni 2008; null = tidak valid */
+  function tglIso(t) {
+    t = String(t === null || t === undefined ? '' : t).trim(); if (!t) return '';
+    var p2 = function (n) { return (n < 10 ? '0' : '') + n; }, jadi = function (y, mo, d) { y = +y; mo = +mo; d = +d; var dt = new Date(y, mo - 1, d); return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d && y >= 1950 && y <= 2100 ? y + '-' + p2(mo) + '-' + p2(d) : null; };
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T].*)?$/.exec(t); if (m) return jadi(m[1], m[2], m[3]);
+    m = /^(\d{1,2})[\/\-. ](\d{1,2})[\/\-. ](\d{4})$/.exec(t); if (m) return jadi(m[3], m[2], m[1]);
+    m = /^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/.exec(t);
+    if (m) { var b = ['jan', 'feb', 'mar', 'apr', 'mei', 'jun', 'jul', 'agu', 'sep', 'okt', 'nov', 'des'], k = m[2].toLowerCase().slice(0, 3).replace('may', 'mei').replace('aug', 'agu').replace('oct', 'okt').replace('dec', 'des'), i = b.indexOf(k); return i < 0 ? null : jadi(m[3], i + 1, m[1]); }
+    return null;
+  }
+  function tglSerial(n) { var dt = new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 86400000); return dt.getUTCFullYear() + '-' + ('0' + (dt.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + dt.getUTCDate()).slice(-2); }
+  function tglTampil(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; }
+
+  /* ---------- Template Excel transkrip: Petunjuk + Semester 1–6 + Data Siswa (terisi nilai yang sudah ada) */
+  var TR_ANGKA_X = { X: '10', XI: '11', XII: '12' };
+  function nisnTr(s) { return s.nisnAsli !== undefined ? s.nisnAsli : s.nisn; }
+  function templateTranskripXLSX(d) {
+    var M = d.mapel, n = d.siswa.length, kp = { garis: true, b: true, al: 'c', isi: 'EAF1FF', wrap: true }, kunciG = { garis: true, isi: 'F2F4F7', num: '@' }, lembar = [];
+    var pt = new Lembar('Petunjuk'); pt.lebar = [4, 16, 26, 26, 12]; pt.tanpaGrid = true;
+    var r = 0;
+    pt.kotak(r, 0, r, 4, 'TEMPLATE TRANSKRIP NILAI · KELAS ' + String(d.kelas).toUpperCase() + ' · TAHUN PELAJARAN ' + d.tahun, { b: true, sz: 13 }); pt.tinggi[r] = 22; r += 2;
+    pt.set(r++, 0, 'Cara mengisi', { b: true, sz: 11 });
+    ['Isi nilai di sheet Semester 1 sampai Semester 6. Nilai 0 sampai 100, boleh desimal (mis. 83,16).',
+      'Kosongkan mapel yang tidak diajarkan pada semester itu. Semester yang kosong tidak ikut dihitung.',
+      'Jangan mengubah nama sheet, baris judul kolom, NIS, NISN, dan nama siswa. Siswa dicocokkan dari NISN, NIS, atau nama.',
+      'Sheet Data Siswa untuk tempat lahir, tanggal lahir (hh-bb-tttt, mis. 06-06-2008), nomor ijazah, dan nomor transkrip.',
+      'Simpan berkas, lalu buka menu Transkrip Nilai, klik Impor Excel, dan pilih berkas ini. Aplikasi menampilkan ringkasan sebelum menyimpan.',
+      'Kotak yang dibiarkan kosong di Excel tidak menghapus nilai atau data yang sudah ada di aplikasi.'].forEach(function (t, i) { pt.set(r, 0, (i + 1) + '.', { al: 'r', va: 't' }); pt.kotak(r, 1, r, 4, t, { wrap: true, va: 't' }); pt.tinggi[r] = 30; r++; });
+    r++; ['Semester', 'Kelas', 'Periode', 'Bobot'].forEach(function (t, i) { pt.set(r, i + 1, t, kp); }); r++;
+    d.periodeSmt.forEach(function (p, i) { var g = { garis: true, al: 'c' }; pt.set(r, 1, 'Semester ' + p.smt, g); pt.set(r, 2, 'Kelas ' + TR_ANGKA_X[p.tingkat] + ' (' + p.tingkat + ')', g); pt.set(r, 3, p.semester + ' ' + p.tahun, g); pt.set(r, 4, Number(d.bobot[i]) || 0, g); r++; });
+    r++; ['Singkatan', 'Mata Pelajaran', '', 'Kelompok'].forEach(function (t, i) { if (i === 1) pt.kotak(r, 2, r, 3, t, kp); else if (i !== 2) pt.set(r, i + 1, t, kp); }); r++;
+    M.forEach(function (m) { pt.set(r, 1, m.singkat, { garis: true, al: 'c', b: true }); pt.kotak(r, 2, r, 3, m.nama, { garis: true }); pt.set(r, 4, m.kel, { garis: true, al: 'c' }); r++; });
+    lembar.push(pt);
+    d.periodeSmt.forEach(function (p, j) {
+      var ws = new Lembar('Semester ' + p.smt), nk = 4 + M.length;
+      ws.lebar = [5, 13, 14, 30].concat(M.map(function () { return 8; })); ws.cetak.orientasi = 'landscape'; ws.cetak.kertas = 14; ws.beku = [4, 4];
+      ws.kotak(0, 0, 0, nk - 1, 'NILAI SEMESTER ' + p.smt + ' · KELAS ' + TR_ANGKA_X[p.tingkat] + ' (' + p.tingkat + ') ' + p.semester.toUpperCase() + ' ' + p.tahun + ' · ' + String(d.kelas).toUpperCase(), { b: true, sz: 12, al: 'c' });
+      ws.kotak(1, 0, 1, nk - 1, 'Isi nilai 0–100 (boleh desimal). Kosongkan mapel yang tidak diajarkan di semester ini. Kolom abu-abu jangan diubah.', { sz: 9, al: 'c', i: true });
+      ws.kotak(2, 0, 2, 3, '', { garis: true });
+      ['A', 'B'].forEach(function (g) { var idx = M.map(function (m, i) { return m.kel === g ? i : -1; }).filter(function (i) { return i >= 0; }); if (idx.length) ws.kotak(2, 4 + idx[0], 2, 4 + idx[idx.length - 1], d.kelompok[g], { garis: true, b: true, al: 'c', isi: g === 'A' ? 'DBEAFE' : 'FEF3C7', sz: 9 }); });
+      ['No', 'NIS', 'NISN', 'Nama Siswa'].forEach(function (t, i) { ws.set(3, i, t, kp); });
+      M.forEach(function (m, i) { ws.set(3, 4 + i, m.singkat, kp); }); ws.tinggi[3] = 24;
+      d.siswa.forEach(function (s, i) {
+        var rr = 4 + i, nl = s.nilai[j] || {};
+        ws.set(rr, 0, i + 1, { garis: true, al: 'c', isi: 'F2F4F7' }); ws.set(rr, 1, String(s.nis || ''), kunciG); ws.set(rr, 2, String(nisnTr(s) || ''), kunciG); ws.set(rr, 3, s.nama, { garis: true, isi: 'F2F4F7' });
+        M.forEach(function (m, c) { var v = nl[m.kode]; ws.set(rr, 4 + c, v === undefined || v === null || v === '' ? '' : Number(v), { garis: true, al: 'c' }); });
+      });
+      if (n) ws.validasi = [{ ref: kol(4) + '5:' + kol(nk - 1) + (4 + n), min: 0, maks: 100, judul: 'Nilai tidak valid', pesan: 'Isi angka 0 sampai 100 (boleh desimal), atau kosongkan.' }];
+      lembar.push(ws);
+    });
+    var F = [['Tempat Lahir', 'tempatLahir', 20], ['Tanggal Lahir (hh-bb-tttt)', 'tanggalLahir', 16], ['Nomor Ijazah', 'noIjazah', 22], ['Nomor Transkrip', 'noTranskrip', 34]];
+    var dt = new Lembar('Data Siswa'); dt.lebar = [5, 13, 14, 30].concat(F.map(function (f) { return f[2]; })); dt.cetak.orientasi = 'landscape'; dt.cetak.kertas = 14; dt.beku = [3, 4];
+    dt.kotak(0, 0, 0, 3 + F.length, 'DATA SISWA TRANSKRIP · ' + String(d.kelas).toUpperCase() + ' · ' + d.tahun, { b: true, sz: 12, al: 'c' });
+    dt.kotak(1, 0, 1, 3 + F.length, 'Tanggal lahir ditulis hh-bb-tttt (mis. 06-06-2008). Nomor transkrip boleh dikosongkan untuk memakai nomor otomatis.', { sz: 9, al: 'c', i: true });
+    ['No', 'NIS', 'NISN', 'Nama Siswa'].concat(F.map(function (f) { return f[0]; })).forEach(function (t, i) { dt.set(2, i, t, kp); }); dt.tinggi[2] = 30;
+    d.siswa.forEach(function (s, i) {
+      var rr = 3 + i; dt.set(rr, 0, i + 1, { garis: true, al: 'c', isi: 'F2F4F7' }); dt.set(rr, 1, String(s.nis || ''), kunciG); dt.set(rr, 2, String(nisnTr(s) || ''), kunciG); dt.set(rr, 3, s.nama, { garis: true, isi: 'F2F4F7' });
+      F.forEach(function (f, c) { var v = f[1] === 'tanggalLahir' ? tglTampil(s.tanggalLahir) : s[f[1]] || ''; dt.set(rr, 4 + c, v, { garis: true, num: '@' }); });
+    });
+    lembar.push(dt);
+    return buatXLSX(lembar);
+  }
+
+  /* ---------- Cocokkan isi berkas Excel dengan kelas transkrip. Tidak menulis apa pun.
+     Kotak kosong di Excel tidak menghapus nilai lama. Hasil: { nilaiSmt, identitas, ringkas, data, peringatan, dikenali } */
+  function imporTranskrip(d, buku) {
+    var M = d.mapel, normH = function (t) { return String(t === null || t === undefined ? '' : t).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+    var normN = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
+    var petaM = {}; M.forEach(function (m) { [m.kode, m.singkat, m.nama].forEach(function (t) { petaM[normH(t)] = m.kode; }); });
+    var keS = { nisn: {}, nis: {}, kunci: {}, nama: {} }, ganda = {};
+    d.siswa.forEach(function (s) { var a = normH(nisnTr(s)); if (a) keS.nisn[a] = s; if (s.nis) keS.nis[normH(s.nis)] = s; keS.kunci[normH(s.nisn)] = s; var nn = normN(s.nama); if (keS.nama[nn]) ganda[nn] = 1; keS.nama[nn] = s; });
+    var cariS = function (nisn, nis, nama) {
+      var a = normH(nisn), b = normH(nis), c = normN(nama);
+      return (a && (keS.nisn[a] || keS.kunci[a])) || (b && (keS.nis[b] || keS.kunci[b])) || (c && !ganda[c] && keS.nama[c]) || null;
+    };
+    var teks = function (v) { return v === null || v === undefined ? '' : typeof v === 'number' ? (Math.abs(v) >= 1e15 ? v.toFixed(0) : String(v)) : String(v).trim(); };
+    var per = [], peringatan = [], dikenali = 0, dataP = { siswa: 0, isian: 0, sama: 0 }, ident = {}, tambah = function (t) { if (peringatan.length < 60) peringatan.push(t); };
+    var nilaiBaru = {};   /* smt → kunci → { kode: v } */
+    buku.forEach(function (sh) {
+      var nm = String(sh.nama || '').trim(), ms = /semester\s*([1-6])\b/i.exec(nm) || /^s(?:mt|em)?\.?\s*([1-6])$/i.exec(nm), adalahData = !ms && /data/i.test(nm);
+      if (!ms && !adalahData) return;
+      var B = sh.baris || [], hr = -1, i, c;
+      for (i = 0; i < Math.min(B.length, 20); i++) if ((B[i] || []).some(function (v) { var h = normH(v); return h === 'NAMASISWA' || h === 'NAMA' || h === 'NAMAPESERTADIDIK' || h === 'NAMASISWAI'; })) { hr = i; break; }
+      if (hr < 0) { tambah('Sheet "' + nm + '" dilewati: baris judul kolom (Nama Siswa) tidak ditemukan.'); return; }
+      var H = B[hr].map(normH), kNama = -1, kNis = -1, kNisn = -1, kol = {};
+      H.forEach(function (h, j) {
+        if (kNama < 0 && /^NAMA/.test(h)) kNama = j;
+        else if (h === 'NISN' || h === 'NOMORINDUKSISWANASIONAL') kNisn = j;
+        else if (h === 'NIS' || h === 'NOMORINDUKSISWA' || h === 'NOINDUK' || h === 'NOMORINDUK') kNis = j;
+        else if (ms && petaM[h] && !kol[petaM[h]]) kol[petaM[h]] = j;
+        else if (adalahData) { if (/^TEMPAT/.test(h) && !/TANGGAL/.test(h)) kol.tempatLahir = j; else if (/^(TANGGAL|TGL)LAHIR/.test(h)) kol.tanggalLahir = j; else if (/IJAZAH/.test(h)) kol.noIjazah = j; else if (/TRANSKRIP/.test(h)) kol.noTranskrip = j; }
+      });
+      if (!Object.keys(kol).length) { tambah('Sheet "' + nm + '" dilewati: tidak ada kolom ' + (ms ? 'mapel transkrip' : 'data siswa') + ' yang dikenali.'); return; }
+      dikenali++;
+      var smt = ms ? +ms[1] : 0, tak = 0, jml = 0;
+      for (i = hr + 1; i < B.length; i++) {
+        var row = B[i] || [], nama = teks(row[kNama]), nisn = kNisn >= 0 ? teks(row[kNisn]) : '', nis = kNis >= 0 ? teks(row[kNis]) : '';
+        var adaIsi = Object.keys(kol).some(function (k) { return teks(row[kol[k]]) !== ''; });
+        if (!nama && !nisn && !nis) { if (adaIsi) { tak++; tambah('Sheet "' + nm + '" baris ' + (i + 1) + ': ada isian tanpa nama/NIS/NISN, dilewati.'); } continue; }
+        var s = cariS(nisn, nis, nama);
+        if (!s) { if (adaIsi) { tak++; tambah('Sheet "' + nm + '" baris ' + (i + 1) + ': siswa "' + (nama || nisn || nis) + '" tidak ada di kelas ' + d.kelas + ', dilewati.'); } continue; }
+        if (ms) {
+          var o = null;
+          M.forEach(function (m) {
+            if (kol[m.kode] === undefined) return; var v = row[kol[m.kode]], t = teks(v); if (t === '') return;
+            var x = typeof v === 'number' ? v : Number(t.replace(/\s/g, '').replace(',', '.'));
+            if (!isFinite(x) || x < 0 || x > 100 || !/^-?\d+([.,]\d+)?$/.test(typeof v === 'number' ? '0' : t.replace(/\s/g, ''))) { tambah(s.nama + ' · ' + m.singkat + ' semester ' + smt + ': "' + t + '" bukan nilai 0–100, dilewati.'); return; }
+            o = o || ((nilaiBaru[smt] = nilaiBaru[smt] || {})[s.nisn] = (nilaiBaru[smt][s.nisn] || {})); o[m.kode] = bulat2(x); jml++;
+          });
+        } else {
+          var cur = { tempatLahir: s.tempatLahir || '', tanggalLahir: s.tanggalLahir || '', noIjazah: s.noIjazah || '', noTranskrip: s.noTranskrip || '' }, ub = {}, adaB = false;
+          ['tempatLahir', 'tanggalLahir', 'noIjazah', 'noTranskrip'].forEach(function (f) {
+            if (kol[f] === undefined) return; var v = row[kol[f]], t = teks(v); if (t === '') return;
+            if (f === 'tanggalLahir') { var iso = typeof v === 'number' ? (v > 5000 && v < 80000 ? tglSerial(v) : null) : tglIso(t); if (!iso) { tambah(s.nama + ': tanggal lahir "' + t + '" tidak dikenali (pakai hh-bb-tttt), dilewati.'); return; } t = iso; }
+            if (f === 'tempatLahir') t = t.slice(0, 60); if (f === 'noIjazah') t = t.slice(0, 40); if (f === 'noTranskrip') t = t.slice(0, 80);
+            dataP.isian++; if (t === cur[f]) { dataP.sama++; return; } ub[f] = t; adaB = true;
+          });
+          if (adaB) { ident[s.nisn] = Object.assign(ident[s.nisn] || {}, ub); }
+        }
+      }
+      if (ms) per.push({ smt: smt, lembar: nm, jml: jml, tak: tak });
+    });
+    dataP.siswa = Object.keys(ident).length;
+    /* bandingkan dengan nilai yang sudah ada → kirim objek semester lengkap (lama + baru) hanya untuk siswa yang berubah */
+    var nilaiSmt = {}, ringkas = [];
+    d.periodeSmt.forEach(function (p, j) {
+      var nb = nilaiBaru[p.smt]; if (!nb) { if (per.some(function (x) { return x.smt === p.smt; })) ringkas.push({ smt: p.smt, p: p, siswa: 0, baru: 0, ubah: 0, sama: 0 }); return; }
+      var rk = { smt: p.smt, p: p, siswa: 0, baru: 0, ubah: 0, sama: 0 };
+      Object.keys(nb).forEach(function (k) {
+        var s = keS.kunci[normH(k)], lama = (s && s.nilai[j]) || {}, gab = Object.assign({}, lama), beda = false;
+        Object.keys(nb[k]).forEach(function (kd) { var v = nb[k][kd], l = lama[kd]; if (l === undefined || l === null || l === '') { rk.baru++; beda = true; } else if (Number(l) !== v) { rk.ubah++; beda = true; } else rk.sama++; gab[kd] = v; });
+        if (beda) { (nilaiSmt[p.smt] = nilaiSmt[p.smt] || {})[k] = gab; rk.siswa++; }
+      });
+      ringkas.push(rk);
+    });
+    return { nilaiSmt: nilaiSmt, identitas: ident, ringkas: ringkas, data: dataP, peringatan: peringatan, dikenali: dikenali, ada: Object.keys(nilaiSmt).length > 0 || Object.keys(ident).length > 0 };
+  }
+
   return { zip: zip, b64: b64, crc32: crc32, PDF: PDF, buatXLSX: buatXLSX, Lembar: Lembar, raportHTML: raportHTML, raportPDF: raportPDF, raportSVG: raportSVG, sampulHTML: sampulHTML, sampulPDF: sampulPDF, raportXLSX: raportXLSX, stsHTML: stsHTML, stsPDF: stsPDF, stsXLSX: stsXLSX, stsLegerXLSX: stsLegerXLSX, legerXLSX: legerXLSX, peringkatXLSX: peringkatXLSX, absensiXLSX: absensiXLSX, absenMapelXLSX: absenMapelXLSX, siswaXLSX: siswaXLSX,
-    hitungTranskrip: hitungTranskrip, kurangTranskrip: kurangTranskrip, transkripPDF: transkripPDF, transkripSVG: transkripSVG, rekapTranskripXLSX: rekapTranskripXLSX, tglIndo: tglIndo, koma2: koma2 };
+    hitungTranskrip: hitungTranskrip, kurangTranskrip: kurangTranskrip, transkripPDF: transkripPDF, transkripSVG: transkripSVG, rekapTranskripXLSX: rekapTranskripXLSX, tglIndo: tglIndo, koma2: koma2,
+    bacaXLSX: bacaXLSX, inflateRaw: inflateRaw, tglIso: tglIso, tglTampil: tglTampil, templateTranskripXLSX: templateTranskripXLSX, imporTranskrip: imporTranskrip };
 })();
