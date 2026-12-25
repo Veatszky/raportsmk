@@ -1014,3 +1014,10 @@ table.data.ab-matriks tr.ab-grup:hover td { background: var(--lembut); }
   .tr-rk { grid-template-columns: minmax(0, 1fr); } .tr-rk .angka { justify-content: flex-start; }
   .tr-simpan-b { flex-wrap: wrap; } .tr-simpan-b #infoBobot { width: 100%; } .tr-simpan-b .btn { width: 100%; justify-content: center; }
 }
+/* ---------- v1.18.3 Transkrip: kelompok kelas (Semua kelas XII), tanggal lahir panjang */
+.tabel-tr tr.tr-grup td { background: var(--kepala-tabel); padding: 8px 14px; border-top: 1px solid var(--garis); }
+.tabel-tr tr.tr-grup td span { position: sticky; left: 14px; font-weight: 700; font-size: 13px; color: var(--biru-tua); display: inline-flex; gap: 8px; align-items: baseline; }
+.tabel-tr tr.tr-grup td small, .tr-grup-hp small { font-weight: 500; color: var(--teks-2); font-size: 12px; }
+.tr-grup-hp { padding: 10px 16px 8px; font-weight: 700; font-size: 13.5px; color: var(--biru-tua); background: var(--kepala-tabel); border-bottom: 1px solid var(--garis); display: flex; gap: 8px; align-items: baseline; }
+.nilai-hp .tr-grup-hp { border-radius: 12px; border: 1px solid var(--garis); margin: 6px 0 2px; }
+.in-tr[data-f="tanggalLahir"] { min-width: 180px; }

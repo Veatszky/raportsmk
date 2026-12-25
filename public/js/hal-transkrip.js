@@ -20,6 +20,13 @@ function trAngka(v) { return v === undefined || v === null || v === '' ? '' : St
 function trNisn(s) { return s.nisnAsli !== undefined ? s.nisnAsli : s.nisn; }
 /* baris kecil di bawah nama siswa: NISN, atau NIS + tanda NISN belum diinput */
 function trId(s) { var n = trNisn(s); return n ? 'NISN ' + esc(n) : (s.nis ? 'NIS ' + esc(s.nis) + ' · ' : '') + '<span class="tr-nisn0">NISN belum diinput</span>'; }
+/* baris judul kelompok kelas saat memilih "Semua kelas XII" (kolom = jumlah kolom tabel; 0 = kartu HP / daftar) */
+function trGrup(d, daftar, r, kolom) {
+  if (!d.semua) return '';
+  var s = daftar[r], prev = daftar[r - 1]; if (prev && prev.kelas === s.kelas) return '';
+  var n = d.siswa.filter(function (z) { return z.kelas === s.kelas; }).length, t = esc(s.kelas) + ' <small>' + n + ' siswa</small>';
+  return kolom ? '<tr class="tr-grup"><td colspan="' + kolom + '"><span>' + t + '</span></td></tr>' : '<div class="tr-grup-hp">' + t + '</div>';
+}
 function trTerisi(d, j) { return d.siswa.filter(function (s) { return Object.keys(s.nilai[j] || {}).length; }).length; }
 
 Router.daftar('transkrip', {
@@ -27,16 +34,17 @@ Router.daftar('transkrip', {
   param: function (q) {
     var st = HST.transkrip || {}, admin = Sesi.punya('admin'), tahun = admin ? (q.tahun || st.tahun || App.boot.periode.tahun) : App.boot.periode.tahun, kl = trKelas(tahun);
     var ada = function (t) { return /^s[1-6]$/.test(t) || ['bobot', 'data', 'cetak'].indexOf(t) >= 0; };
-    var kelas = kl.indexOf(q.kelas) >= 0 ? q.kelas : kl.indexOf(st.kelas) >= 0 ? st.kelas : kl[0] || '';
+    var semuaOk = kl.length >= 2, sah = function (k) { return (k === '*' && semuaOk) || kl.indexOf(k) >= 0; };
+    var kelas = sah(q.kelas) ? q.kelas : sah(st.kelas) ? st.kelas : kl[0] || '';
     var tab = q.tab === 'nilai' ? (st.smt || 's1') : ada(q.tab) ? q.tab : ada(st.tab) ? st.tab : 's1';
-    return { tahun: tahun, kelas: kelas, kelasL: kl, tab: tab, admin: admin, payload: { kelas: kelas, tahun: tahun } };
+    return { tahun: tahun, kelas: kelas, kelasL: kl, semuaOk: semuaOk, tab: tab, admin: admin, payload: { kelas: kelas, tahun: tahun } };
   },
   muat: function (q) { var x = this.param(q); return x.kelas ? [['transkrip.kelas', x.payload]] : []; },
   render: function (ctx) {
     var x = this.param(ctx.q), st = ctx.st; st.tahun = x.tahun; st.kelas = x.kelas; st.tab = x.tab; if (/^s/.test(x.tab)) st.smt = x.tab;
     var utama = /^s/.test(x.tab) ? 'nilai' : x.tab;
     var filter = '<div class="kartu tr-filter"><div class="filter">' + (x.admin ? bidang({ nama: 'tahun', label: 'Tahun Pelajaran', jenis: 'select', opsi: Pilih.opsi(trTahunOpsi(), x.tahun, function (t) { return t + (t === App.boot.periode.tahun ? ' (aktif)' : ''); }) }) : '') +
-      bidang({ nama: 'kelas', label: 'Kelas XII', jenis: 'select', opsi: x.kelasL.length ? Pilih.opsi(x.kelasL, x.kelas) : '<option>Tidak ada kelas XII</option>' }) + '</div></div>';
+      bidang({ nama: 'kelas', label: 'Kelas XII', jenis: 'select', opsi: x.kelasL.length ? (x.semuaOk ? '<option value="*"' + (x.kelas === '*' ? ' selected' : '') + '>Semua kelas XII (' + x.kelasL.length + ' kelas)</option>' : '') + Pilih.opsi(x.kelasL, x.kelas) : '<option>Tidak ada kelas XII</option>' }) + '</div></div>';
     ctx.on('change', '.filter select', function (e, t) { Router.cekPenjaga().then(function (ok) { if (!ok) { Router.tampilkan({ diam: true }); return; } var q = { tahun: x.tahun, kelas: x.kelas, tab: x.tab }; q[t.name] = t.value; if (t.name === 'tahun') q.kelas = ''; Router.ke('transkrip', q); }); });
     if (!x.kelas) {
       ctx.el.innerHTML = judulHal('Transkrip Nilai') + filter + '<div class="kartu">' + kosong('Belum ada kelas XII', x.admin ? 'Buat kelas tingkat XII di menu Mapel, Kelas & Pengguna.' : 'Menu ini hanya untuk wali kelas XII.', 'school') + '</div>';
@@ -45,7 +53,8 @@ Router.daftar('transkrip', {
     return Q('transkrip.kelas', x.payload).then(function (d) {
       if (ctx.basi()) return;
       var nav = '<div class="tab-garis tr-nav" role="tablist">' + TR_TAB.map(function (t) { return '<button role="tab" data-aksi="trTab" data-t="' + t[0] + '" class="' + (t[0] === utama ? 'aktif' : '') + '" aria-selected="' + (t[0] === utama) + '">' + ikon(t[3], 'k') + '<span class="pjg">' + t[1] + '</span><span class="pdk">' + t[2] + '</span></button>'; }).join('') + '</div>';
-      var kepala = function (kanan) { return judulHal('Transkrip Nilai <span class="lencana">' + esc(d.kelas) + '</span>', esc(d.tahun) + ' · nilai semester 1–6, bobot, data siswa, cetak F4 (215 × 330 mm)', kanan) + filter + nav; };
+      d.label = d.label || d.kelas;
+      var kepala = function (kanan) { return judulHal('Transkrip Nilai <span class="lencana">' + esc(d.label) + '</span>', esc(d.tahun) + ' · nilai semester 1–6, bobot, data siswa, cetak F4 (215 × 330 mm)', kanan) + filter + nav; };
       ctx.aksi('trTab', function (e, t) {
         var tujuan = t.dataset.t === 'nilai' ? (st.smt || 's1') : t.dataset.t; if (tujuan === x.tab) return;
         Router.cekPenjaga().then(function (ok) { if (ok) { st.tab = tujuan; Router.ke('transkrip', { tahun: x.tahun, kelas: x.kelas, tab: tujuan }); } });
@@ -87,7 +96,7 @@ function trExcel(ctx, d, x) {
   ctx.aksi('trTemplate', function (e, b) {
     if (!d.siswa.length) { toast('Belum ada siswa di kelas ini.', 'galat'); return; }
     b.classList.add('memuat');
-    setTimeout(function () { unduhBerkas(namaBerkas('Template Transkrip ' + d.kelas + ' ' + d.tahun.replace('/', '-')) + '.xlsx', Ekspor.templateTranskripXLSX(d), MIME_XLSX); b.classList.remove('memuat'); toast('Template diunduh. Isi di Excel, simpan, lalu klik Impor Excel.'); }, 20);
+    setTimeout(function () { unduhBerkas(namaBerkas('Template Transkrip ' + d.label + ' ' + d.tahun.replace('/', '-')) + '.xlsx', Ekspor.templateTranskripXLSX(d), MIME_XLSX); b.classList.remove('memuat'); toast('Template diunduh. Isi di Excel, simpan, lalu klik Impor Excel.'); }, 20);
   });
   ctx.aksi('trImpor', function () {
     var pilih = function () {
@@ -118,12 +127,12 @@ function trPratinjauImpor(d, x, h, nama) {
     return '<div class="tr-rk' + (ada ? '' : ' sama') + '"><div><b>Semester ' + r.smt + '</b><small>Kelas ' + TR_ANGKA[r.p.tingkat] + ' · ' + esc(r.p.semester + ' ' + r.p.tahun) + '</small></div><div class="angka">' +
       (ada ? angka(r.baru, 'nilai baru', r.baru ? 'plus' : '') + angka(r.ubah, 'diganti', r.ubah ? 'ganti' : '') + angka(r.siswa, 'siswa') : '<span>Tidak ada perubahan' + (r.sama ? ' (' + r.sama + ' nilai sama)' : '') + '</span>') + '</div></div>';
   }).join('');
-  if (h.data.isian) { var ub = h.data.isian - h.data.sama; baris += '<div class="tr-rk' + (ub ? '' : ' sama') + '"><div><b>Data Siswa</b><small>TTL, nomor ijazah, nomor transkrip</small></div><div class="angka">' + (ub ? angka(ub, 'isian baru/berubah', 'plus') + angka(h.data.siswa, 'siswa') : '<span>Tidak ada perubahan</span>') + '</div></div>'; }
-  var isi = '<div class="catatan">' + ikon('upload_file') + '<span><b>' + esc(nama) + '</b> · dicocokkan dengan ' + d.siswa.length + ' siswa ' + esc(d.kelas) + '. Kotak kosong di Excel tidak menghapus nilai yang sudah ada. Belum ada yang disimpan.</span></div>' +
+  if (h.data.isian) { var ub = h.data.isian - h.data.sama; baris += '<div class="tr-rk' + (ub ? '' : ' sama') + '"><div><b>Data Siswa</b><small>Tempat &amp; tanggal lahir, nomor ijazah</small></div><div class="angka">' + (ub ? angka(ub, 'isian baru/berubah', 'plus') + angka(h.data.siswa, 'siswa') : '<span>Tidak ada perubahan</span>') + '</div></div>'; }
+  var isi = '<div class="catatan">' + ikon('upload_file') + '<span><b>' + esc(nama) + '</b> · dicocokkan dengan ' + d.siswa.length + ' siswa ' + esc(d.label) + '. Kotak kosong di Excel tidak menghapus nilai yang sudah ada. Belum ada yang disimpan.</span></div>' +
     '<div class="tr-ringkas">' + (baris || '<div class="tr-rk sama"><span>Tidak ada isian yang terbaca.</span></div>') + '</div>' +
     (h.peringatan.length ? '<div class="catatan oranye" style="display:block;margin-top:14px"><b>' + h.peringatan.length + (h.peringatan.length >= 60 ? '+' : '') + ' isian dilewati</b><ul class="tr-ul">' + h.peringatan.slice(0, 15).map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + (h.peringatan.length > 15 ? '<li>dan ' + (h.peringatan.length - 15) + ' lainnya.</li>' : '') + '</ul></div>' : '') +
     (h.ada ? '' : '<div class="catatan hijau" style="margin-top:14px">' + ikon('check_circle') + '<span>Isi berkas sama dengan data di aplikasi. Tidak ada yang perlu disimpan.</span></div>');
-  modal({ judul: 'Impor Excel · ' + d.kelas, lebar: true, tanpaFokus: true, isi: '<div class="tr-impor-isi">' + isi + '</div>',
+  modal({ judul: 'Impor Excel · ' + d.label, lebar: true, tanpaFokus: true, isi: '<div class="tr-impor-isi">' + isi + '</div>',
     aksi: h.ada ? [{ label: 'Batal', kelas: 'hantu' }, { label: ikon('save', 'k') + ' Simpan hasil impor', kelas: 'utama', klik: function (m) {
       var p = { kelas: d.kelas, tahun: d.tahun, impor: true }; if (Object.keys(h.nilaiSmt).length) p.nilaiSmt = h.nilaiSmt; if (Object.keys(h.identitas).length) p.identitas = h.identitas;
       return T('transkrip.simpan', p, { sesudah: [['transkrip.kelas', x.payload]] }).then(function (r) { m.tutup(); Router.penjaga = null; toast(r.pesan); Router.muatUlang(); });
@@ -147,16 +156,16 @@ var TrHal = {
     var tabel = function () {
       return '<div class="tabel-wadah tr-gulir"><table class="data tabel-nilai tabel-tr"><thead><tr><th class="lekat" style="width:40px">No</th><th class="lekat-2 kol-nama">Nama Siswa</th>' +
         M.map(function (m) { return '<th class="tengah kel-' + m.kel + '" title="' + esc(m.nama) + '">' + esc(m.singkat) + '</th>'; }).join('') + '<th class="na">Rata²</th></tr></thead><tbody>' +
-        d.siswa.map(function (s, r) { return '<tr data-nisn="' + esc(s.nisn) + '"><td class="lekat redup">' + (r + 1) + '</td><td class="lekat-2 nama kol-nama"><b>' + esc(s.nama) + '</b><small>' + trId(s) + '</small></td>' + M.map(function (m, c) { return '<td class="tengah sel">' + sel(s, m, c, r) + '</td>'; }).join('') + '<td class="na" data-na>' + rataSmt(draf[s.nisn]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+        d.siswa.map(function (s, r) { return trGrup(d, d.siswa, r, M.length + 3) + '<tr data-nisn="' + esc(s.nisn) + '"><td class="lekat redup">' + (r + 1) + '</td><td class="lekat-2 nama kol-nama"><b>' + esc(s.nama) + '</b><small>' + trId(s) + '</small></td>' + M.map(function (m, c) { return '<td class="tengah sel">' + sel(s, m, c, r) + '</td>'; }).join('') + '<td class="na" data-na>' + rataSmt(draf[s.nisn]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
     };
     var kartu = function () {
       return '<div class="nilai-hp">' + d.siswa.map(function (s, r) {
-        return '<div class="kartu-siswa" data-nisn="' + esc(s.nisn) + '"><div class="ks-kepala"><span class="ks-no">' + (r + 1) + '</span><span class="ks-nama"><b>' + esc(s.nama) + '</b><small>' + trId(s) + '</small></span><span class="ks-na"><small>Rata-rata</small><b data-na>' + rataSmt(draf[s.nisn]) + '</b></span></div>' +
+        return trGrup(d, d.siswa, r, 0) + '<div class="kartu-siswa" data-nisn="' + esc(s.nisn) + '"><div class="ks-kepala"><span class="ks-no">' + (r + 1) + '</span><span class="ks-nama"><b>' + esc(s.nama) + '</b><small>' + trId(s) + '</small></span><span class="ks-na"><small>Rata-rata</small><b data-na>' + rataSmt(draf[s.nisn]) + '</b></span></div>' +
           '<div class="ks-isi">' + M.map(function (m, c) { return '<label class="ks-sel" title="' + esc(m.nama) + '"><span>' + esc(m.singkat) + '</span>' + sel(s, m, c, r) + '</label>'; }).join('') + '</div></div>';
       }).join('') + '</div>';
     };
     var legenda = '<div class="tr-legenda">' + ['A', 'B'].map(function (g) { return '<div><b>' + esc(d.kelompok[g]) + ':</b> ' + M.filter(function (m) { return m.kel === g; }).map(function (m) { return esc(m.singkat) + ' = ' + esc(m.nama); }).join(' · ') + '</div>'; }).join('') + '</div>';
-    ctx.el.innerHTML = kepala() + pil + '<div class="kartu rapat"><div class="kartu-kepala tr-kk"><div><h3>Nilai Semester ' + smt + ' · ' + esc(d.kelas) + '</h3><p>Kelas ' + TR_ANGKA[ps.tingkat] + ' (' + ps.tingkat + ') · ' + esc(ps.semester + ' ' + ps.tahun) + ' · ' + terisi + ' dari ' + n + ' siswa sudah terisi</p></div>' +
+    ctx.el.innerHTML = kepala() + pil + '<div class="kartu rapat"><div class="kartu-kepala tr-kk"><div><h3>Nilai Semester ' + smt + ' · ' + esc(d.label) + '</h3><p>Kelas ' + TR_ANGKA[ps.tingkat] + ' (' + ps.tingkat + ') · ' + esc(ps.semester + ' ' + ps.tahun) + ' · ' + terisi + ' dari ' + n + ' siswa sudah terisi</p></div>' +
       '<div class="tr-alat"><button class="btn kecil" data-aksi="dariRaport" title="Ambil Nilai Akhir raport SAS ' + esc(ps.semester + ' ' + ps.tahun) + ' yang tersimpan di aplikasi">' + ikon('sync', 'k') + ' Isi dari raport SAS</button>' + trTombolExcel() + '</div></div>' +
       '<div class="catatan">' + ikon('info') + '<span>Isi nilai 0–100, boleh 2 desimal (mis. 83,16). Kosongkan mapel yang tidak diajarkan di semester ini, karena semester kosong tidak ikut dihitung. Cara cepat: tempel blok nilai dari Excel (Ctrl+V di kotak pertama), atau unduh <b>Template Excel</b> lalu <b>Impor Excel</b> untuk mengisi semester 1–6 sekaligus.</span></div>' +
       '<div id="tanpaPeta"></div><div id="wTr"></div>' + legenda + '</div>' +
@@ -230,7 +239,7 @@ var TrHal = {
         M.map(function (m) { return '<th class="tengah kel-' + m.kel + '" title="' + esc(m.nama) + '">' + esc(m.singkat) + '</th>'; }).join('') + '<th class="na">Rata rata</th></tr></thead><tbody>' +
         d.siswa.map(function (s, r) {
           var h = Ekspor.hitungTranskrip(d, s, b);
-          return '<tr><td class="lekat redup">' + (r + 1) + '</td><td class="lekat-2 nama kol-nama"><b>' + esc(s.nama) + '</b><small>' + trId(s) + '</small></td>' +
+          return trGrup(d, d.siswa, r, M.length + 3) + '<tr><td class="lekat redup">' + (r + 1) + '</td><td class="lekat-2 nama kol-nama"><b>' + esc(s.nama) + '</b><small>' + trId(s) + '</small></td>' +
             M.map(function (m) { var v = h.nilai[m.kode]; return '<td class="tengah' + (v === null ? ' tr-kosong' : '') + '" title="' + esc(m.nama) + ': ' + h.smt[m.kode] + ' semester terisi">' + (v === null ? '–' : Ekspor.koma2(v)) + '</td>'; }).join('') +
             '<td class="na"><b>' + (h.rata === null ? '–' : Ekspor.koma2(h.rata)) + '</b></td></tr>';
         }).join('') + '</tbody></table></div>';
@@ -240,7 +249,7 @@ var TrHal = {
       '<div class="tr-bobot">' + d.periodeSmt.map(function (p, i) { return '<label class="tr-b"><span class="lbl">Semester ' + p.smt + '</span><small>Kelas ' + TR_ANGKA[p.tingkat] + ' · ' + esc(p.semester + ' ' + p.tahun) + '</small><input class="input" inputmode="decimal" autocomplete="off" data-b="' + i + '" value="' + esc(trAngka(b[i])) + '" aria-label="Bobot semester ' + p.smt + '"' + (admin ? '' : ' disabled') + '><small class="porsi" data-p="' + i + '">' + fmt.angka(p0[i], 1) + '%</small></label>'; }).join('') + '</div>' +
       '<div class="catatan" style="margin-top:16px">' + ikon('info') + '<span>Bobot boleh persen (mis. 10, 10, 15, 15, 25, 25) atau angka biasa (semua 1 = rata-rata biasa). Semester yang kosong untuk suatu mapel tidak ikut dihitung, jadi bobotnya otomatis terbagi ke semester yang terisi. Contoh: PKL hanya dinilai di semester 6, maka NILAI PKL = nilai semester 6.</span></div>' +
       (admin ? '<div class="baris tr-simpan-b"><span class="redup" id="infoBobot"></span><button class="btn utama" data-aksi="simpanBobot">' + ikon('save', 'k') + ' Simpan Bobot</button></div>' : '') + '</div>' +
-      '<div class="kartu rapat" style="margin-top:20px"><div class="kartu-kepala tr-kk"><div><h3>Rekap NILAI Transkrip · ' + esc(d.kelas) + '</h3><p id="ketRekap">' + d.siswa.length + ' siswa · NILAI yang tampil di transkrip</p></div><div class="tr-alat"><button class="btn kecil" data-aksi="xlsRekap">' + ikon('grid_on', 'k') + ' Unduh Rekap Excel</button></div></div><div id="wRekap" style="margin-top:6px">' + (d.siswa.length ? rekap() : '<div style="padding:0 24px 24px">' + kosong('Belum ada siswa di kelas ini', '', 'group') + '</div>') + '</div></div>';
+      '<div class="kartu rapat" style="margin-top:20px"><div class="kartu-kepala tr-kk"><div><h3>Rekap NILAI Transkrip · ' + esc(d.label) + '</h3><p id="ketRekap">' + d.siswa.length + ' siswa · NILAI yang tampil di transkrip</p></div><div class="tr-alat"><button class="btn kecil" data-aksi="xlsRekap">' + ikon('grid_on', 'k') + ' Unduh Rekap Excel</button></div></div><div id="wRekap" style="margin-top:6px">' + (d.siswa.length ? rekap() : '<div style="padding:0 24px 24px">' + kosong('Belum ada siswa di kelas ini', '', 'group') + '</div>') + '</div></div>';
     var segar = function () {
       var p = porsi(); $$('[data-p]', ctx.el).forEach(function (el) { el.textContent = fmt.angka(p[+el.dataset.p], 1) + '%'; });
       if (d.siswa.length) $('#wRekap', ctx.el).innerHTML = rekap();
@@ -262,30 +271,30 @@ var TrHal = {
       btn.classList.add('memuat');
       T('transkrip.atur', { bobot: b }, { sesudah: [['transkrip.kelas', x.payload]] }).then(function (r) { Router.penjaga = null; toast(r.pesan); Router.muatUlang(); }, function (er) { btn.classList.remove('memuat'); galatToast(er); });
     });
-    ctx.aksi('xlsRekap', function (e, btn) { btn.classList.add('memuat'); setTimeout(function () { unduhBerkas(namaBerkas('Rekap NILAI Transkrip ' + d.kelas + ' ' + d.tahun.replace('/', '-')) + '.xlsx', Ekspor.rekapTranskripXLSX(d, b), MIME_XLSX); btn.classList.remove('memuat'); toast('Rekap NILAI diunduh.'); }, 20); });
+    ctx.aksi('xlsRekap', function (e, btn) { btn.classList.add('memuat'); setTimeout(function () { unduhBerkas(namaBerkas('Rekap NILAI Transkrip ' + d.label + ' ' + d.tahun.replace('/', '-')) + '.xlsx', Ekspor.rekapTranskripXLSX(d, b), MIME_XLSX); btn.classList.remove('memuat'); toast('Rekap NILAI diunduh.'); }, 20); });
   },
 
-  /* ---------- Data siswa transkrip: tempat & tanggal lahir, nomor ijazah, nomor transkrip */
+  /* ---------- Data siswa transkrip: tempat & tanggal lahir, nomor ijazah */
   data: function (ctx, d, x, kepala) {
-    var F = [['tempatLahir', 'Tempat Lahir', 'mis. Tangerang'], ['tanggalLahir', 'Tanggal Lahir', 'hh-bb-tttt'], ['noIjazah', 'Nomor Ijazah', 'mis. 141202613607090'], ['noTranskrip', 'Nomor Transkrip', '']];
+    var F = [['tempatLahir', 'Tempat Lahir', 'mis. Tangerang'], ['tanggalLahir', 'Tanggal Lahir', 'mis. 12 Desember 2000'], ['noIjazah', 'Nomor Ijazah', 'mis. 141202613607090']];
     var draf = {}, asli = {}, ubah = {}, salah = {}, mq = window.matchMedia('(max-width: 767px)'), hp = mq.matches, a = d.atur;
-    var nilaiAwal = function (s, f) { return f === 'tanggalLahir' ? trTglTampil(s.tanggalLahir) : s[f] || ''; };
+    var nilaiAwal = function (s, f) { return f === 'tanggalLahir' ? Ekspor.tglIndo(s.tanggalLahir) : s[f] || ''; };
     d.siswa.forEach(function (s) { draf[s.nisn] = {}; F.forEach(function (f) { draf[s.nisn][f[0]] = nilaiAwal(s, f[0]); }); asli[s.nisn] = JSON.stringify(draf[s.nisn]); });
     var lengkap = function (s) { return s.tempatLahir && s.tanggalLahir && s.noIjazah; };
     var nLengkap = d.siswa.filter(lengkap).length, tanpaNisn = d.siswa.filter(function (s) { return !trNisn(s); }).length;
-    var inp = function (s, f, c, r) { return '<input class="input in-tr" autocomplete="off" data-r="' + r + '" data-c="' + c + '" data-f="' + f[0] + '" value="' + esc(draf[s.nisn][f[0]]) + '" placeholder="' + esc(f[0] === 'noTranskrip' ? s.nomorOtomatis : f[2]) + '" aria-label="' + esc(f[1] + ' ' + s.nama) + '"' + (f[0] === 'noIjazah' ? ' inputmode="numeric"' : '') + '>'; };
+    var inp = function (s, f, c, r) { return '<input class="input in-tr" autocomplete="off" data-r="' + r + '" data-c="' + c + '" data-f="' + f[0] + '" value="' + esc(draf[s.nisn][f[0]]) + '" placeholder="' + esc(f[2]) + '" aria-label="' + esc(f[1] + ' ' + s.nama) + '"' + (f[0] === 'noIjazah' ? ' inputmode="numeric"' : '') + '>'; };
     var tabel = function () {
       return '<div class="tabel-wadah tr-gulir"><table class="data tabel-tr data-tr"><thead><tr><th class="lekat" style="width:40px">No</th><th class="lekat-2 kol-nama">Nama Siswa</th>' + F.map(function (f) { return '<th>' + f[1] + '</th>'; }).join('') + '</tr></thead><tbody>' +
-        d.siswa.map(function (s, r) { return '<tr data-nisn="' + esc(s.nisn) + '"><td class="lekat redup">' + (r + 1) + '</td><td class="lekat-2 nama kol-nama"><b>' + esc(s.nama) + '</b><small>' + trId(s) + '</small></td>' + F.map(function (f, c) { return '<td>' + inp(s, f, c, r) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+        d.siswa.map(function (s, r) { return trGrup(d, d.siswa, r, F.length + 2) + '<tr data-nisn="' + esc(s.nisn) + '"><td class="lekat redup">' + (r + 1) + '</td><td class="lekat-2 nama kol-nama"><b>' + esc(s.nama) + '</b><small>' + trId(s) + '</small></td>' + F.map(function (f, c) { return '<td>' + inp(s, f, c, r) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
     };
     var kartu = function () {
       return '<div class="nilai-hp">' + d.siswa.map(function (s, r) {
-        return '<div class="kartu-siswa" data-nisn="' + esc(s.nisn) + '"><div class="ks-kepala"><span class="ks-no">' + (r + 1) + '</span><span class="ks-nama"><b>' + esc(s.nama) + '</b><small>' + trId(s) + '</small></span><span></span></div>' +
+        return trGrup(d, d.siswa, r, 0) + '<div class="kartu-siswa" data-nisn="' + esc(s.nisn) + '"><div class="ks-kepala"><span class="ks-no">' + (r + 1) + '</span><span class="ks-nama"><b>' + esc(s.nama) + '</b><small>' + trId(s) + '</small></span><span></span></div>' +
           '<div class="ks-isi tr-data">' + F.map(function (f, c) { return '<label class="ks-sel"><span>' + f[1] + '</span>' + inp(s, f, c, r) + '</label>'; }).join('') + '</div></div>';
       }).join('') + '</div>';
     };
-    ctx.el.innerHTML = kepala() + '<div class="kartu rapat"><div class="kartu-kepala tr-kk"><div><h3>Data Siswa Transkrip · ' + esc(d.kelas) + '</h3><p>' + nLengkap + ' dari ' + d.siswa.length + ' siswa lengkap (tempat & tanggal lahir, nomor ijazah)' + (tanpaNisn ? ' · <span class="tr-nisn0">' + tanpaNisn + ' siswa belum punya NISN</span>' : '') + '</p></div><div class="tr-alat">' + trTombolExcel() + '</div></div>' +
-      '<div class="catatan">' + ikon('info') + '<span>Tanggal kelulusan: <b>' + (a.tglLulus ? esc(Ekspor.tglIndo(a.tglLulus)) : 'belum diatur') + '</b>' + (d.bisaAtur ? ' (ubah di Cetak Transkrip › Pengaturan Cetak)' : ' (diatur admin)') + '. Tanggal lahir boleh ditulis 06-06-2008, 6/6/2008, atau 6 Juni 2008. Kosongkan Nomor Transkrip untuk memakai nomor otomatis yang tampil samar.' + (tanpaNisn ? ' NISN diisi admin di menu Data Siswa; selama kosong, baris NISN di transkrip dibiarkan kosong.' : '') + '</span></div>' +
+    ctx.el.innerHTML = kepala() + '<div class="kartu rapat"><div class="kartu-kepala tr-kk"><div><h3>Data Siswa Transkrip · ' + esc(d.label) + '</h3><p>' + nLengkap + ' dari ' + d.siswa.length + ' siswa lengkap (tempat & tanggal lahir, nomor ijazah)' + (tanpaNisn ? ' · <span class="tr-nisn0">' + tanpaNisn + ' siswa belum punya NISN</span>' : '') + '</p></div><div class="tr-alat">' + trTombolExcel() + '</div></div>' +
+      '<div class="catatan">' + ikon('info') + '<span>Tanggal kelulusan: <b>' + (a.tglLulus ? esc(Ekspor.tglIndo(a.tglLulus)) : 'belum diatur') + '</b>' + (d.bisaAtur ? ' (ubah di Cetak Transkrip › Pengaturan Cetak)' : ' (diatur admin)') + '. Tanggal lahir ditulis seperti <b>12 Desember 2000</b> (boleh juga 12-12-2000 atau 12/12/2000, otomatis dirapikan). Nomor transkrip sama untuk semua siswa: <b>' + esc(a.nomorCetak || '') + '</b>' + (d.bisaAtur ? ' (ubah di Pengaturan Cetak).' : ' (diatur admin).') + (tanpaNisn ? ' NISN diisi admin di menu Data Siswa; selama kosong, baris NISN di transkrip dibiarkan kosong.' : '') + '</span></div>' +
       '<div id="wTrD"></div></div>' +
       '<div class="bilah-aksi"><div class="info" id="infoTrD">' + ikon('check_circle', 'k') + ' Semua data tersimpan</div><button class="btn hantu" data-aksi="batal">Batal</button><button class="btn utama" data-aksi="simpan">' + ikon('save', 'k') + ' Simpan Data</button></div>';
     var w = $('#wTrD', ctx.el), gambar = function () { hp = mq.matches; w.innerHTML = d.siswa.length ? (hp ? kartu() : tabel()) : '<div style="padding:16px 24px 24px">' + kosong('Belum ada siswa di kelas ini', '', 'group') + '</div>'; };
@@ -305,13 +314,13 @@ var TrHal = {
       info();
     };
     ctx.on('input', '.in-tr', function (e, t) { setel(t, t.value); });
-    ctx.on('change', '.in-tr[data-f="tanggalLahir"]', function (e, t) { var iso = trTglIso(t.value); if (iso) setel(t, trTglTampil(iso)); });
+    ctx.on('change', '.in-tr[data-f="tanggalLahir"]', function (e, t) { var iso = trTglIso(t.value); if (iso) setel(t, Ekspor.tglIndo(iso)); });
     trKisi(ctx, '.in-tr', setel, function () { return hp; });
     Router.penjaga = function () { return Object.keys(ubah).length ? 'Data siswa transkrip belum disimpan. Tinggalkan halaman ini?' : null; };
     ctx.aksi('simpan', function (e, btn) {
       if (Object.keys(salah).length) { toast('Perbaiki tanggal lahir yang tidak valid.', 'galat'); return; }
       var daftar = Object.keys(ubah); if (!daftar.length) { toast('Tidak ada perubahan.', 'info'); return; }
-      var identitas = {}; daftar.forEach(function (k) { var o = draf[k]; identitas[k] = { tempatLahir: o.tempatLahir.trim(), tanggalLahir: trTglIso(o.tanggalLahir) || '', noIjazah: o.noIjazah.trim(), noTranskrip: o.noTranskrip.trim() }; });
+      var identitas = {}; daftar.forEach(function (k) { var o = draf[k]; identitas[k] = { tempatLahir: o.tempatLahir.trim(), tanggalLahir: trTglIso(o.tanggalLahir) || '', noIjazah: o.noIjazah.trim() }; });
       btn.classList.add('memuat');
       T('transkrip.simpan', { kelas: d.kelas, tahun: d.tahun, identitas: identitas }, { sesudah: [['transkrip.kelas', x.payload]] }).then(function (r) { Router.penjaga = null; toast(r.pesan); Router.muatUlang(); }, function (er) { btn.classList.remove('memuat'); galatToast(er); });
     });
@@ -329,33 +338,33 @@ var TrHal = {
     var nSiap = d.siswa.filter(siap).length;
     var daftar = function () {
       var f = d.siswa.filter(function (z) { return !cari || z.nama.toLowerCase().indexOf(cari) >= 0 || String(trNisn(z)).indexOf(cari) >= 0 || String(z.nis).indexOf(cari) >= 0; });
-      return f.map(function (z) { var h = Ekspor.hitungTranskrip(d, z); return '<button data-aksi="pilih" data-n="' + esc(z.nisn) + '" class="' + (s && z.nisn === s.nisn ? 'aktif' : '') + '"><b>' + esc(z.nama) + '</b>' + (siap(z) ? '<span class="lencana hijau">Lengkap</span>' : '<span class="lencana oranye">Belum lengkap</span>') + '<small>' + trId(z) + '</small><small>Rata rata ' + (h.rata === null ? '–' : Ekspor.koma2(h.rata)) + '</small></button>'; }).join('') || '<div class="redup" style="padding:16px">Tidak ada siswa.</div>';
+      return f.map(function (z, i) { var h = Ekspor.hitungTranskrip(d, z); return trGrup(d, f, i, 0) + '<button data-aksi="pilih" data-n="' + esc(z.nisn) + '" class="' + (s && z.nisn === s.nisn ? 'aktif' : '') + '"><b>' + esc(z.nama) + '</b>' + (siap(z) ? '<span class="lencana hijau">Lengkap</span>' : '<span class="lencana oranye">Belum lengkap</span>') + '<small>' + trId(z) + '</small><small>Rata rata ' + (h.rata === null ? '–' : Ekspor.koma2(h.rata)) + '</small></button>'; }).join('') || '<div class="redup" style="padding:16px">Tidak ada siswa.</div>';
     };
     var rp = s ? Ekspor.transkripSVG(d, s) : null, kurang = s ? Ekspor.kurangTranskrip(d, s) : [];
-    var tombol = '<button class="btn" data-aksi="kelasPdf">' + ikon('picture_as_pdf', 'k') + ' PDF 1 kelas</button>' + (d.bisaAtur ? '<button class="btn" data-aksi="atur">' + ikon('settings', 'k') + ' Pengaturan Cetak</button>' : '');
+    var tombol = '<button class="btn" data-aksi="kelasPdf">' + ikon('picture_as_pdf', 'k') + (d.semua ? ' PDF semua kelas XII' : ' PDF 1 kelas') + '</button>' + (d.bisaAtur ? '<button class="btn" data-aksi="atur">' + ikon('settings', 'k') + ' Pengaturan Cetak</button>' : '');
     var catatanTgl = d.bisaAtur && (!a.tglCetak || !a.tglLulus || !a.logoSendiri) ? '<div class="catatan oranye" style="margin-bottom:16px">' + ikon('info') + '<span>' + [!a.tglLulus ? 'Tanggal kelulusan belum diatur.' : '', !a.tglCetak ? 'Tanggal transkrip belum diatur, sementara memakai tanggal hari ini.' : '', !a.logoSendiri ? (a.logo ? 'Logo kop masih memakai logo raport.' : 'Logo kop belum diunggah.') : ''].filter(Boolean).join(' ') + ' Atur lewat tombol <b>Pengaturan Cetak</b>.</span></div>' : '';
     ctx.el.innerHTML = kepala(tombol) + catatanTgl +
-      (s ? '<div class="raport-tata tr-cetak"><div class="kiri"><div class="kep"><div class="baris renggang"><h3 style="font-size:17px;font-weight:600">Daftar Siswa</h3><span class="lencana">' + esc(d.kelas) + '</span></div><div class="input-ikon">' + ikon('search') + '<input class="input" id="cariTr" placeholder="Cari nama, NIS, atau NISN…"></div><small class="redup">' + nSiap + ' lengkap · ' + (d.siswa.length - nSiap) + ' belum lengkap</small></div><div class="daftar-pilih daftar-siswa daftar-tr" id="lsTr" style="max-height:none;flex:1">' + daftar() + '</div></div>' +
+      (s ? '<div class="raport-tata tr-cetak"><div class="kiri"><div class="kep"><div class="baris renggang"><h3 style="font-size:17px;font-weight:600">Daftar Siswa</h3><span class="lencana">' + esc(d.label) + '</span></div><div class="input-ikon">' + ikon('search') + '<input class="input" id="cariTr" placeholder="Cari nama, NIS, atau NISN…"></div><small class="redup">' + nSiap + ' lengkap · ' + (d.siswa.length - nSiap) + ' belum lengkap</small></div><div class="daftar-pilih daftar-siswa daftar-tr" id="lsTr" style="max-height:none;flex:1">' + daftar() + '</div></div>' +
         '<div class="kanan"><div class="bilah"><h3>' + esc(s.nama) + '</h3><button class="btn pdf" data-aksi="pdf">' + ikon('picture_as_pdf', 'k') + ' Unduh PDF</button>' + (DALAM_BINGKAI ? '' : '<button class="btn" data-aksi="cetak">' + ikon('print', 'k') + ' Cetak</button>') + '</div>' +
         '<div class="lembar-wadah">' + (kurang.length ? '<div class="kurang"><b>' + ikon('warning', 'k') + ' Transkrip belum lengkap</b><ul>' + kurang.map(function (k) { return '<li>' + esc(k) + '</li>'; }).join('') + '</ul></div>' : '') + halRaport(rp) + '</div></div></div>'
         : '<div class="kartu">' + kosong('Belum ada siswa di kelas ini', '', 'group') + '</div>');
-    var nm = function (z) { return namaBerkas('Transkrip Nilai ' + z.nama + ' ' + d.kelas) + '.pdf'; };
+    var nm = function (z) { return namaBerkas('Transkrip Nilai ' + z.nama + ' ' + (z.kelas || d.label)) + '.pdf'; };
     ctx.on('input', '#cariTr', function (e, t) { cari = t.value.toLowerCase(); $('#lsTr', ctx.el).innerHTML = daftar(); });
     ctx.aksi('pilih', function (e, t) { st.nisnTr = t.dataset.n; Router.ke('transkrip', { tahun: x.tahun, kelas: x.kelas, tab: 'cetak', nisn: t.dataset.n }, true); });
     ctx.aksi('pdf', function (e, b) { b.classList.add('memuat'); setTimeout(function () { unduhBerkas(nm(s), Ekspor.transkripPDF(d, [s]), 'application/pdf'); b.classList.remove('memuat'); toast('Transkrip PDF diunduh.'); }, 20); });
     ctx.aksi('cetak', function () { if (rp) CetakF4.cetak(rp.hal.map(function (g) { return '<div class="hal-svg">' + g + '</div>'; }).join(''), { kertas: 'F4', judul: 'Transkrip Nilai ' + s.nama }); });
-    ctx.aksi('kelasPdf', function (e, b) { if (!d.siswa.length) { toast('Belum ada siswa di kelas ini.', 'galat'); return; } b.classList.add('memuat'); setTimeout(function () { unduhBerkas(namaBerkas('Transkrip Nilai Kelas ' + d.kelas + ' ' + d.tahun.replace('/', '-')) + '.pdf', Ekspor.transkripPDF(d, d.siswa), 'application/pdf'); b.classList.remove('memuat'); toast(d.siswa.length + ' transkrip dalam 1 PDF diunduh.'); }, 20); });
+    ctx.aksi('kelasPdf', function (e, b) { if (!d.siswa.length) { toast('Belum ada siswa di kelas ini.', 'galat'); return; } b.classList.add('memuat'); setTimeout(function () { unduhBerkas(namaBerkas('Transkrip Nilai ' + (d.semua ? '' : 'Kelas ') + d.label + ' ' + d.tahun.replace('/', '-')) + '.pdf', Ekspor.transkripPDF(d, d.siswa), 'application/pdf'); b.classList.remove('memuat'); toast(d.siswa.length + ' transkrip dalam 1 PDF diunduh.'); }, 20); });
     ctx.aksi('atur', function () {
       var logoBaru, gbr = function (u) { return u ? '<img src="' + esc(u) + '" alt="Logo transkrip">' : '<span>Tanpa logo</span>'; };
       var ketLogo = function () { return logoBaru ? 'Logo baru dipilih. Tekan Simpan untuk memakainya.' : logoBaru === '' ? (a.logoRaport ? 'Kembali memakai Logo kiri raport setelah disimpan.' : 'Kop dicetak tanpa logo setelah disimpan.') : a.logoSendiri ? 'Logo khusus transkrip sudah dipakai.' : a.logoRaport ? 'Belum ada logo khusus. Sementara memakai Logo kiri raport.' : 'Belum ada logo. Kop dicetak tanpa logo.'; };
       var m = modal({ judul: 'Pengaturan Cetak Transkrip', lebar: true, tanpaFokus: true, isi: '<div class="tr-logo"><div class="tr-logo-gbr" id="trLogoGbr">' + gbr(a.logo) + '</div><div class="tr-logo-ket"><b>Logo kop transkrip</b><small id="trLogoKet">' + ketLogo() + '</small><div class="baris"><label class="btn kecil">' + ikon('upload', 'k') + ' Unggah logo<input type="file" accept="image/*" id="trLogoIn" hidden></label>' +
         '<button type="button" class="btn kecil hantu" id="trLogoHapus"' + (a.logoSendiri ? '' : ' hidden') + '>' + ikon('delete', 'k') + ' Hapus logo khusus</button></div><small class="redup">PNG atau JPG. Latar transparan diganti putih. Logo ini hanya untuk transkrip; logo raport tidak berubah.</small></div></div>' +
         '<div class="grid g2">' +
-        bidang({ nama: 'tglLulus', label: 'Tanggal kelulusan', jenis: 'date', nilai: a.tglLulus, bantu: 'Dicetak di baris Tanggal Kelulusan.' }) +
-        bidang({ nama: 'tglCetak', label: 'Tanggal transkrip', jenis: 'date', nilai: a.tglCetak, bantu: 'Di atas tanda tangan. Kosong = tanggal hari ini.' }) +
+        bidang({ nama: 'tglLulus', label: 'Tanggal kelulusan', jenis: 'date', nilai: a.tglLulus, bantu: 'Tercetak: <b id="trTlPrev"></b>' }) +
+        bidang({ nama: 'tglCetak', label: 'Tanggal transkrip (di atas tanda tangan)', jenis: 'date', nilai: a.tglCetak, bantu: 'Tercetak: <b id="trTcPrev"></b>' }) +
         bidang({ nama: 'kota', label: 'Kota tanda tangan', nilai: a.kota, atribut: 'maxlength="60"' }) +
         bidang({ nama: 'satuan', label: 'Satuan pendidikan', nilai: a.satuan, atribut: 'maxlength="120"' }) +
-        bidang({ nama: 'nomor', label: 'Format nomor transkrip', nilai: a.nomor, lebar: '1 / -1', atribut: 'maxlength="120"', bantu: '<b>{urut}</b> = nomor urut siswa di kelas (01, 02, …), <b>{tahun}</b> = tahun kelulusan. Nomor per siswa bisa diganti di tab Data Siswa.' }) +
+        bidang({ nama: 'nomor', label: 'Nomor transkrip (sama untuk semua siswa)', nilai: a.nomor, lebar: '1 / -1', atribut: 'maxlength="120"', bantu: 'Tercetak: <b id="trNoPrev"></b>. Tulis <b>{tahun}</b> bila ingin tahun kelulusan terisi otomatis.' }) +
         bidang({ nama: 'kop', label: 'Kop, baris tebal', jenis: 'textarea', nilai: a.kop, lebar: '1 / -1', atribut: 'rows="3" maxlength="400"', bantu: 'Satu baris kop per baris (maksimal 4).' }) +
         bidang({ nama: 'alamat', label: 'Alamat & kontak, baris kecil', jenis: 'textarea', nilai: a.alamat, lebar: '1 / -1', atribut: 'rows="2" maxlength="400"' }) +
         '</div><p class="redup" style="font-size:13px;margin:12px 0 0">Nama kepala sekolah dan NPSN diambil dari menu Pengaturan.</p>',
@@ -371,6 +380,15 @@ var TrHal = {
         e.target.value = '';
       });
       $('#trLogoHapus', m.el).addEventListener('click', function () { logoBaru = ''; segarLogo(a.logoRaport || ''); });
+      var pratinjau = function () {
+        var tl = $('[name=tglLulus]', m.el).value, tc = $('[name=tglCetak]', m.el).value, thn = /^\d{4}/.test(tl) ? tl.slice(0, 4) : d.tahun.slice(5);
+        $('#trTlPrev', m.el).textContent = Ekspor.tglIndo(tl) || 'belum diatur (baris dibiarkan kosong)';
+        $('#trTcPrev', m.el).textContent = tc ? Ekspor.tglIndo(tc) : Ekspor.tglIndo(Ekspor.tglIso(new Date().getDate() + '-' + (new Date().getMonth() + 1) + '-' + new Date().getFullYear())) + ' (kosong = tanggal hari ini)';
+        $('#trNoPrev', m.el).textContent = String($('[name=nomor]', m.el).value || '').replace(/\{tahun\}/gi, thn).replace(/\{urut\}/gi, '01') || '(kosong)';
+      };
+      m.el.addEventListener('input', function (e) { if (e.target.matches('[name=tglLulus],[name=tglCetak],[name=nomor]')) pratinjau(); });
+      m.el.addEventListener('change', function (e) { if (e.target.matches('[name=tglLulus],[name=tglCetak]')) pratinjau(); });
+      pratinjau();
     });
   }
 };

@@ -8,7 +8,7 @@
    ===================================================================== */
 var CC = typeof CC === 'object' && CC ? CC : {};
 CC.A = CC.A || {};
-CC.VERSI = '1.18.2';
+CC.VERSI = '1.18.3';
 
 /* ---------- Skema tab (header baris 1). Tab ber-akhiran _P dibuat per periode. */
 CC.SKEMA = {
@@ -56,8 +56,8 @@ CC.DEFAULT = {
   STS_JUDUL: 'HASIL EVALUASI BELAJAR', STS_SUBJUDUL: 'PENILAIAN SUMATIF TENGAH SEMESTER',
   STS_ALAMAT: 'Perum. Dasana Indah Blok UF III Telp. 021-54211832, Fax 021-54211696',
   TGL_RAPORT_STS: '', HARI_EFEKTIF_STS: '55', STS_KERTAS: 'A4',
-  /* transkrip nilai kelas XII (kertas F4 215 x 330 mm). TR_BOBOT = bobot semester 1..6, TR_NOMOR: {urut} = nomor urut siswa di kelas, {tahun} = tahun lulus */
-  TR_BOBOT: '1|1|1|1|1|1', TR_NOMOR: '400.3.8.1/322-{urut}/SMKMI/VI/{tahun}', TR_TGL_LULUS: '', TR_TGL_CETAK: '', TR_KOTA: 'Tangerang', TR_SATUAN: 'SMKS MEDIA INFORMATIKA',
+  /* transkrip nilai kelas XII (kertas F4 215 x 330 mm). TR_BOBOT = bobot semester 1..6, TR_NOMOR = satu nomor untuk semua siswa ({tahun} = tahun lulus) */
+  TR_BOBOT: '1|1|1|1|1|1', TR_NOMOR: '400.3.8.1/322-01/SMKMI/VI/{tahun}', TR_TGL_LULUS: '', TR_TGL_CETAK: '', TR_KOTA: 'Tangerang', TR_SATUAN: 'SMKS MEDIA INFORMATIKA',
   TR_KOP: 'YAYASAN PEMBINAAN DAN PENDIDIKAN GENERASI INDONESIA\nSEKOLAH MENENGAH KEJURUAN MEDIA INFORMATIKA\n( SMKS MEDIA INFORMATIKA )',
   TR_ALAMAT: 'Perumahan Dasana Indah Blok UF III, Bojong Nangka, Kecamatan Kelapa Dua - Tangerang 15820\nTelp / Fax : (021) 54211832 / (021) 54211696  Email : smk_midi@yahoo.com',
   TR_LOGO: ''   /* logo kop transkrip (JPEG data URL); kosong = memakai Logo kiri raport */
@@ -2275,8 +2275,8 @@ CC.nilaiSmtTranskrip = function (v) {
   CC.MAPEL_TRANSKRIP.forEach(function (m) { var n = CC.num(o[m.kode]); if (n !== null) out[m.kode] = n; });
   return out;
 };
-CC.nomorTranskrip = function (tpl, urut, tahunLulus) {
-  return CC.str(tpl).replace(/\{urut\}/gi, (urut < 10 ? '0' : '') + urut).replace(/\{tahun\}/gi, tahunLulus);
+CC.nomorTranskrip = function (tpl, tahunLulus) {   /* satu nomor untuk semua siswa; {urut} dari versi lama dibaca 01 */
+  return CC.str(tpl).replace(/\{urut\}/gi, '01').replace(/\{tahun\}/gi, tahunLulus);
 };
 /* Siswa kelas XII pada tahun itu: tahun aktif = siswa aktif di kelas; tahun lalu = siswa yang punya nilai/raport kelas itu. */
 CC.anggotaTranskrip = function (kls, tahun) {
@@ -2289,26 +2289,43 @@ CC.anggotaTranskrip = function (kls, tahun) {
 CC.kelasTranskrip = function (u, p) {
   var tahun = CC.str(p.tahun) || CC.periodeAktif().tahun;
   if (!/^\d{4}\/\d{4}$/.test(tahun)) throw CC.galat('VALIDATION', 'Tahun pelajaran harus berformat 2026/2027.');
+  if (CC.str(p.kelas) === '*') {
+    var daftar = CC.kelasTahun(tahun).filter(function (k) { return k.tingkat === 'XII' && (CC.punya(u, 'admin') || CC.waliDari(u, tahun).indexOf(k.nama) >= 0); })
+      .sort(function (a, b) { return String(a.nama).localeCompare(String(b.nama), 'id', { numeric: true }); });
+    if (!daftar.length) throw CC.galat('FORBIDDEN', 'Tidak ada kelas XII yang bisa dibuka.');
+    return { tahun: tahun, semua: true, daftar: daftar, kls: { nama: 'Semua kelas XII', jurusan: '', wali: '' } };
+  }
   var kls = CC.kelas(tahun, CC.str(p.kelas));
   if (kls.tingkat !== 'XII') throw CC.galat('VALIDATION', 'Transkrip nilai hanya untuk kelas XII.');
   CC.bolehKelas(u, kls.nama, { tahun: tahun });
-  return { tahun: tahun, kls: kls };
+  return { tahun: tahun, kls: kls, daftar: [kls] };
+};
+/* anggota semua kelas pada k (1 kelas atau semua kelas XII), tiap siswa ditandai kelasnya */
+CC.anggotaTranskripK = function (k) {
+  var seen = {}, out = [];
+  k.daftar.forEach(function (kl) { CC.anggotaTranskrip(kl, k.tahun).forEach(function (x) { if (seen[x.nisn]) return; seen[x.nisn] = 1; out.push({ s: x, kls: kl }); }); });
+  return out;
 };
 CC.A['transkrip.kelas'] = { roles: ['wali', 'admin'], fn: function (ctx, p) {
   var k = CC.kelasTranskrip(ctx.u, p), kls = k.kls, s = CC.set(), idx = {};
   CC.rows('Transkrip').forEach(function (r) { if (r.nisn) idx[r.nisn] = r; });
-  var tl = CC.str(s.TR_TGL_LULUS), thnLulus = /^\d{4}-/.test(tl) ? tl.slice(0, 4) : k.tahun.slice(5), kh = CC.keahlianSampul(kls.jurusan, kls.jurusanAsli);
-  var siswa = CC.anggotaTranskrip(kls, k.tahun).map(function (x, i) {
-    var r = idx[x.nisn] || {}, nilai = CC.SMT_TRANSKRIP.map(function (n) { return CC.nilaiSmtTranskrip(r['s' + n]); });
+  var tl = CC.str(s.TR_TGL_LULUS), thnLulus = /^\d{4}-/.test(tl) ? tl.slice(0, 4) : k.tahun.slice(5), nomor = CC.nomorTranskrip(s.TR_NOMOR, thnLulus), khK = {};
+  var keahlian = function (kl) {
+    if (!khK[kl.nama]) { var kh = CC.keahlianSampul(kl.jurusan, kl.jurusanAsli); khK[kl.nama] = { program: kh.program || kh.nama, konsentrasi: CC.str(kh.konsentrasi).replace(/\s*\([^)]*\)\s*$/, '').trim() || kh.nama }; }
+    return khK[kl.nama];
+  };
+  var siswa = CC.anggotaTranskripK(k).map(function (a, i) {
+    var x = a.s, r = idx[x.nisn] || {}, nilai = CC.SMT_TRANSKRIP.map(function (n) { return CC.nilaiSmtTranskrip(r['s' + n]); });
     return { nisn: x.nisn, nis: CC.str(x.nis), nisnAsli: x.nisn !== CC.str(x.nis) ? x.nisn : '', nama: x.nama, jk: x.jk, urut: i + 1, tempatLahir: CC.str(r.tempatLahir), tanggalLahir: CC.str(r.tanggalLahir), noIjazah: CC.str(r.noIjazah), noTranskrip: CC.str(r.noTranskrip),
-      nomorOtomatis: CC.nomorTranskrip(s.TR_NOMOR, i + 1, thnLulus), nilai: nilai, diubah: CC.str(r.diubah) };
+      nomorOtomatis: nomor, kelas: a.kls.nama, keahlian: keahlian(a.kls), nilai: nilai, diubah: CC.str(r.diubah) };
   });
   return {
-    kelas: kls.nama, tahun: k.tahun, jurusan: kls.jurusan, wali: CC.namaPengguna(kls.wali),
-    keahlian: { program: kh.program || kh.nama, konsentrasi: CC.str(kh.konsentrasi).replace(/\s*\([^)]*\)\s*$/, '').trim() || kh.nama },
+    kelas: k.semua ? '*' : kls.nama, label: kls.nama, semua: !!k.semua, daftarKelas: k.daftar.map(function (x) { return x.nama; }),
+    tahun: k.tahun, jurusan: kls.jurusan, wali: k.semua ? '' : CC.namaPengguna(kls.wali),
+    keahlian: k.semua ? null : keahlian(kls),
     mapel: CC.MAPEL_TRANSKRIP, kelompok: CC.KELOMPOK_TRANSKRIP, bobot: CC.bobotTranskrip(), siswa: siswa,
     periodeSmt: CC.SMT_TRANSKRIP.map(function (n) { var pt = CC.periodeTranskrip(k.tahun, n); return { smt: n, tahun: pt.tahun, semester: pt.semester, tingkat: pt.tingkat, adaRaport: CC.env.db.ada(CC.tabNilai(CC.periode(pt))) }; }),
-    atur: { nomor: s.TR_NOMOR, tglLulus: tl, tglCetak: CC.str(s.TR_TGL_CETAK), kota: s.TR_KOTA, satuan: s.TR_SATUAN, npsn: CC.str(s.NPSN) || CC.str(s.SAMPUL_NPSN), kop: s.TR_KOP, alamat: s.TR_ALAMAT, kepsek: s.KEPSEK,
+    atur: { nomor: CC.str(s.TR_NOMOR).replace(/\{urut\}/gi, '01'), nomorCetak: nomor, tglLulus: tl, tglCetak: CC.str(s.TR_TGL_CETAK), kota: s.TR_KOTA, satuan: s.TR_SATUAN, npsn: CC.str(s.NPSN) || CC.str(s.SAMPUL_NPSN), kop: s.TR_KOP, alamat: s.TR_ALAMAT, kepsek: s.KEPSEK,
       logo: CC.str(s.TR_LOGO) || CC.str(s.LOGO_KIRI), logoSendiri: !!CC.str(s.TR_LOGO), logoRaport: CC.str(s.LOGO_KIRI) },
     bisaAtur: CC.punya(ctx.u, 'admin')
   };
@@ -2321,9 +2338,9 @@ CC.A['transkrip.simpan'] = { roles: ['wali', 'admin'], tulis: true, fn: function
   if (p.nilaiSmt && typeof p.nilaiSmt === 'object') Object.keys(p.nilaiSmt).forEach(function (n) { if (p.nilaiSmt[n] && typeof p.nilaiSmt[n] === 'object') paket.push([CC.num(n), p.nilaiSmt[n]]); });
   paket.forEach(function (x) { if (CC.SMT_TRANSKRIP.indexOf(x[0]) < 0) throw CC.galat('VALIDATION', 'Semester harus 1–6.'); });
   var ang = {}, kode = {}, ubah = {}, salah = [];
-  CC.anggotaTranskrip(k.kls, k.tahun).forEach(function (x) { ang[x.nisn] = x; });
+  CC.anggotaTranskripK(k).forEach(function (a) { ang[a.s.nisn] = a.s; });
   CC.MAPEL_TRANSKRIP.forEach(function (m) { kode[m.kode] = 1; });
-  var cekSiswa = function (n) { if (!ang[n]) throw CC.galat('VALIDATION', 'Siswa ' + n + ' bukan anggota kelas ' + k.kls.nama + '.'); };
+  var cekSiswa = function (n) { if (!ang[n]) throw CC.galat('VALIDATION', 'Siswa ' + n + ' bukan anggota ' + (k.semua ? 'kelas XII yang bisa Anda ubah' : 'kelas ' + k.kls.nama) + '.'); };
   paket.forEach(function (pk) {
     Object.keys(pk[1]).slice(0, 300).forEach(function (n) {
       cekSiswa(n); var o = {}, src = pk[1][n] || {};
@@ -2389,7 +2406,7 @@ CC.A['transkrip.dariRaport'] = { roles: ['wali', 'admin'], fn: function (ctx, p)
   if (CC.SMT_TRANSKRIP.indexOf(smt) < 0) throw CC.galat('VALIDATION', 'Semester harus 1–6.');
   var per = CC.periode(CC.periodeTranskrip(k.tahun, smt)), t = CC.tabNilai(per), mau = {}, out = { nilai: {}, sumber: per.semester + ' ' + per.tahun, kelasAsal: [], tanpaPeta: [], jumlah: 0 };
   if (!CC.env.db.ada(t)) return out;
-  CC.anggotaTranskrip(k.kls, k.tahun).forEach(function (x) { mau[x.nisn] = 1; });
+  CC.anggotaTranskripK(k).forEach(function (a) { mau[a.s.nisn] = 1; });
   var asal = {}, kt = {}, tanpa = {};
   CC.rows(t).forEach(function (r) { if (mau[r.nisn] && r.kelas) asal[r.kelas] = 1; });
   CC.kelasTahun(per.tahun).forEach(function (x) { kt[x.nama] = x; });
